@@ -1,10 +1,14 @@
 pack:
   content:
     images:
-      - image: ghcr.io/spegel-org/spegel@sha256:97d6dabc0b4e7e0e391849eddc96bded868941a7e83ec1c74caacb72c8ddadbf
+      - image: ghcr.io/spegel-org/spegel:v0.7.3
+    charts:
+      - repo: oci://ghcr.io/spegel-org/helm-charts/spegel
+        name: spegel 
+        version: v0.7.3
   namespace: spegel-system
   namespaceLabels:
-    "spegel-system": "pod-security.kubernetes.io/enforce=privileged,pod-security.kubernetes.io/enforce-version=latest"
+    "spegel-system": "pod-security.kubernetes.io/enforce=privileged,pod-security.kubernetes.io/enforce-version=v{{ .spectro.system.kubernetes.version | substr 0 4 }}"
 
 charts:
   spegel:
