@@ -8,7 +8,6 @@ pack:
       - image: quay.io/strimzi/kafka:1.2.0-kafka-4.3.1
       - image: quay.io/strimzi/kafka-bridge:1.1.0
       - image: quay.io/strimzi/kaniko-executor:1.2.0
-      - image: quay.io/strimzi/maven-builder:1.2.0
 
     charts:
       - repo: https://strimzi.io/charts
