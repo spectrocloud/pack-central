@@ -10,6 +10,10 @@ NVIDIA chart. All CR `apiVersion`s and fields were checked against the DPF
 v26.8.0 CRDs shipped in the `dpf-operator` v26.8.0 chart (offline schema
 validation of every preset render: 0 errors).
 
+## Prerequisites
+
+This pack should be used in conjunction with the Nvidia DPF Operator v26.8.0 pack. If you're deploying DPF clusters in Host-Trusted mode, you also need to combine this with the Nvidia OVN Kubernetes v26.8.0 CNI.
+
 ## Presets (group "Mode")
 
 | | Host Trusted (`host-trusted`) | Zero Trust - Passthrough (`zero-trust-pt`) | Zero Trust - HBN (`zero-trust-hbn`) | Zero Trust - Hostless (`zero-trust-hostless`) |

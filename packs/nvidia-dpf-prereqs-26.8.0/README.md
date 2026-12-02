@@ -40,6 +40,13 @@ the target Palette environment installs it. Add it as its own layer before this
 pack on clusters without it. openbao, external-secrets and kata-deploy (optional
 in 26.8, off upstream) are not shipped.
 
+## Parameters
+
+| **Parameter** | **Description** | **Type** | **Default Value** | **Required** |
+|---|---|---|---|---|
+| node-feature-discovery.worker.extraEnvs.value for "KUBERNETES_SERVICE_HOST" | IP address or FQDN of Kubernetes API server. Use "auto" for CAPI and "{{ .spectro.system.cluster.kubevip }}" for agent/appliance mode | String | "{{ .spectro.system.cluster.kubevip }}" | Yes |
+| node-feature-discovery.worker.extraEnvs.value for "KUBERNETES_SERVICE_PORT" | Port of Kubernetes API server | String | "6443" | Yes |
+
 ## What changed vs 26.4.0
 
 - **kamaji 1.2.0 -> 1.4.0** (image `v1.34.0-25.9.3` -> `v1.36.0-26.6.4`), with

@@ -3,15 +3,14 @@ pack:
       dpf-deployment: dpf-deployment
   namespace: dpf-operator-system
   content:
-    images: []
+    images:
+      - image: nvcr.io/nvidia/doca/doca_hbn:3.5.0-doca3.5.0
     # DPU-side DPUService images (arm64-only, pulled by the DPUs through their
     # registry mirror). For airgapped installs add the ones your preset uses so
     # the content bundle mirrors them, and mirror their Helm charts too
     # (helm.ngc.nvidia.com/nvidia/doca: doca-hbn 3.5.0, doca-telemetry 1.26.5,
     # doca-blueman 1.0.8; oci://ghcr.io/mellanox/charts: ovn-kubernetes-chart
     # v26.8.0), then point the DPUServiceTemplate repoURLs at the mirror.
-    #images:
-    #  - image: nvcr.io/nvidia/doca/doca_hbn:3.5.0-doca3.5.0
 
 # This pack creates the DPF custom resources. The skeleton below is empty on
 # purpose - select a "Mode" preset (Host Trusted, Zero Trust - Passthrough,
