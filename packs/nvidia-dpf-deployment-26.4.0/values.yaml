@@ -3,7 +3,8 @@ pack:
       dpf-deployment: dpf-deployment
   namespace: dpf-operator-system
   content:
-    images: []
+    images:
+      - image: nvcr.io/nvidia/doca/doca_hbn:3.4.0-doca3.4.0
 
 # This pack creates the DPF custom resources. The skeleton below is empty on
 # purpose - select a preset ("Host Trusted" or "Zero Trust - Passthrough") to

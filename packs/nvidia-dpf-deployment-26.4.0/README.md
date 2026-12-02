@@ -9,6 +9,10 @@ NVIDIA chart of this name. It templatizes the DPF reference deployment so the CR
 can be driven from pack values / presets. All CR `apiVersion`s and fields were
 verified against the DPF v26.4.0 CRDs shipped in the `dpf-operator` v26.4.0 chart.
 
+## Prerequisites
+
+This pack should be used in conjunction with the Nvidia DPF Operator v26.4.0 pack. If you're deploying DPF clusters in Host-Trusted mode, you also need to combine this with the Nvidia OVN Kubernetes v26.4.0 CNI.
+
 ## CR validation against the 26.4.0 schema
 
 All CRs are `provisioning.dpu.nvidia.com/v1alpha1` or `svc.dpu.nvidia.com/v1alpha1`

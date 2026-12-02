@@ -5,17 +5,25 @@ This pack mirrors the official DPF 26.4.0 prerequisite set, defined upstream in
 `deploy/helmfiles/prereqs.yaml` on the `public-release-v26.4` branch of
 [NVIDIA/doca-platform](https://github.com/NVIDIA/doca-platform/blob/public-release-v26.4/deploy/helmfiles/prereqs.yaml).
 
-## Charts in this pack (the official 26.4.0 set)
+## Charts in this pack (install order = pack.json order)
 
-| Chart | Version | Source repo |
-| ----- | ------- | ----------- |
-| kamaji | `1.2.0` | `oci://ghcr.io/nvidia/charts/kamaji` |
-| maintenance-operator-chart | `0.3.0` | `oci://ghcr.io/mellanox/maintenance-operator-chart` |
-| argo-cd | `9.4.1` | `https://argoproj.github.io/argo-helm` |
-| node-feature-discovery | `0.18.3` | `https://kubernetes-sigs.github.io/node-feature-discovery/charts` |
-| local-path-provisioner | `0.0.34` | `git+https://github.com/rancher/local-path-provisioner@deploy/chart?ref=v0.0.34` |
+| # | Chart | Version | Source repo |
+|---|-------|---------|-------------|
+| 1 | local-path-provisioner | `0.0.34` | `git+https://github.com/rancher/local-path-provisioner@deploy/chart?ref=v0.0.34` |
+| 2 | node-feature-discovery | `0.18.3` | `https://kubernetes-sigs.github.io/node-feature-discovery/charts` |
+| 3 | maintenance-operator-chart | `0.3.0` | `oci://ghcr.io/mellanox/maintenance-operator-chart` |
+| 4 | argo-cd | `9.4.1` | `https://argoproj.github.io/argo-helm` |
+| 5 | kamaji | **`1.2.0`** | `oci://ghcr.io/nvidia/charts/kamaji` |
+| 6 | dpf-monitoring | `26.4.0` | Spectro umbrella over NVIDIA's optional monitoring helmfile, all OFF by default |
 
-## What is DIFFERENT vs the old nvidia-dpf-prereqs 25.10.1 pack
+## Parameters
+
+| **Parameter** | **Description** | **Type** | **Default Value** | **Required** |
+|---|---|---|---|---|
+| node-feature-discovery.worker.extraEnvs.value for "KUBERNETES_SERVICE_HOST" | IP address or FQDN of Kubernetes API server. Use "auto" for CAPI and "{{ .spectro.system.cluster.kubevip }}" for agent/appliance mode | String | "{{ .spectro.system.cluster.kubevip }}" | Yes |
+| node-feature-discovery.worker.extraEnvs.value for "KUBERNETES_SERVICE_PORT" | Port of Kubernetes API server | String | "6443" | Yes |
+
+## What changed vs 25.10.1
 
 The 26.4.0 prerequisite set was restructured upstream. This is a real composition
 change, not just a version bump:
