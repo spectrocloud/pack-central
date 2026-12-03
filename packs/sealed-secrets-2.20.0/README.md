@@ -42,7 +42,7 @@ The following table describes the primary configuration parameters.
 | `pack.namespace`                 | Namespace where Sealed Secrets is installed.    | `sealed-secrets`                    |
 | `image.registry`                 | Container image registry.                       | `docker.io`                         |
 | `image.repository`               | Sealed Secrets controller image repository.     | `bitnami/sealed-secrets-controller` |
-| `image.tag`                      | Sealed Secrets controller image tag.            | `0.39.1`                            |
+| `image.tag`                      | Sealed Secrets controller image tag.            | `0.40.0`                            |
 | `service.type`                   | Kubernetes Service type used by the controller. | `ClusterIP`                         |
 | `service.port`                   | HTTP port exposed by the controller Service.    | `8080`                              |
 | `ingress.enabled`                | Enables Ingress for the Sealed Secrets service. | `false`                             |
