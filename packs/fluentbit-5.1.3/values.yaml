@@ -2,11 +2,11 @@ pack:
   content:
     images:
       - image: cr.fluentbit.io/fluent/fluent-bit:5.1.3
-
+      - image: ghcr.io/jimmidyson/configmap-reload:v0.15.0
     charts:
-      - repo: https://fluentbit.io/
+      - repo: https://fluent.github.io/helm-charts
         name: fluent-bit
-        version: 5.1.3
+        version: 0.58.3
   #The namespace (on the target cluster) to install this chart
   #When not found, a new namespace will be created
   namespace: "fluent-bit"
