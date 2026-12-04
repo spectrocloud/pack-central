@@ -50,7 +50,10 @@ charts:
               period: 24h
 
       storage:
-        type: s3
+        # filesystem with a single-replica Monolithic install renders and runs
+        # out of the box. For object storage, set type: s3 and supply
+        # loki.storage.bucketNames (chunks/ruler/admin) in your cluster override.
+        type: filesystem
         s3:
           endpoint: FIXME
           accessKeyId: FIXME
