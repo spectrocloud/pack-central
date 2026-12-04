@@ -4,7 +4,7 @@
 
 The StormForge Agent continuously observes workload behaviour across your Kubernetes
 cluster and applies ML-driven resource recommendations (CPU/memory requests and limits)
-to reduce waste and improve reliability.  It consists of two components:
+to reduce waste and improve reliability. It consists of two components:
 
 | Component | Role |
 |-----------|------|
@@ -41,7 +41,7 @@ to reduce waste and improve reliability.  It consists of two components:
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `workload.image.repository` | `registry.stormforge.io/optimize/workload-agent` | Image repository |
-| `workload.image.tag` | `2.28.5` | Image tag |
+| `workload.image.tag` | `2.28.6` | Image tag |
 | `workload.resources` | 20m CPU / 64Mi RAM | Resource requests |
 | `workload.workloadSyncInterval` | `50m` | Heartbeat interval for active workloads |
 | `workload.collectLabels` | `true` | Include workload labels in API sync |
@@ -52,7 +52,7 @@ to reduce waste and improve reliability.  It consists of two components:
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `prom.image.repository` | `quay.io/prometheus/prometheus` | Image repository (swap to `prom/prometheus` for Docker Hub) |
-| `prom.image.tag` | `v3.13.1` | Prometheus version |
+| `prom.image.tag` | `v3.14.0` | Prometheus version |
 | `prom.resources` | 20m CPU / 64Mi RAM | Resource requests |
 | `prom.scrapeInterval` | `30s` | Scrape cadence |
 | `prom.remoteWriteUrl` | `https://in.stormforge.io/prometheus/write` | Remote-write endpoint |
@@ -98,9 +98,7 @@ charts:
       clientSecret: "{{ .spectrocontext.CLIENT_SECRET }}"
 ```
 
-> **Security note:** Never commit `clientSecret` in plain text. 
-> secret management or reference a Kubernetes secret via `manageAuthSecret: false`
-> and provision the secret externally.
+> **Security note:** Never commit `clientSecret` in plain text. Use a secure secret management solution or reference a Kubernetes secret via `manageAuthSecret: false` and provision the secret externally.
 
 ---
 
