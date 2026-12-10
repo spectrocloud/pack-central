@@ -1,0 +1,11 @@
+apiVersion: v2
+appVersion: v0.13.0
+dependencies:
+- condition: crds.enabled
+  name: crds
+  repository: ""
+  version: 0.0.0
+description: NVCRE GPU cluster burn-in certification controller
+name: cluster-readiness-engine
+type: application
+version: v0.13.0
