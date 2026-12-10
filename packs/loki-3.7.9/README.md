@@ -8,7 +8,7 @@ Grafana Loki is a horizontally scalable log aggregation system designed for effi
 |-----------|---------|
 | Application | Grafana Loki |
 | Chart | loki |
-| Chart Version | 18.13.7 |
+| Chart Version | 21.2.2 |
 | Application Version | 3.7.9 |
 | Namespace | loki |
 
@@ -20,7 +20,7 @@ Before deploying this package, ensure the following requirements are met:
 
 ### Kubernetes Requirements
 
-- Kubernetes 1.25 or later
+- Kubernetes 1.29 or later (this package declares a `kubernetes` dependency constraint of 1.29; the upstream chart itself requires >= 1.25.0)
 - Helm 3.x
 
 ### Dependencies
@@ -29,10 +29,11 @@ The following components are included as subcharts:
 
 | Repository | Dependency | Version |
 |------------|------------|---------|
-| https://charts.min.io | MinIO | 5.4.0 |
-| https://grafana.github.io/helm-charts | Rollout Operator | 0.52.0 |
+| https://github.com/grafana/rollout-operator | Rollout Operator | 0.54.0 |
 
-> Note: The embedded MinIO deployment is deprecated for production environments. Use external object storage whenever possible.
+> Note: This package does **not** bundle MinIO. Object storage must be supplied externally
+> (see Storage Requirements below). The package defaults to `filesystem` storage;
+> `loki.storage.bucketNames` is required when `loki.storage.type` is set to `s3`.
 
 ### Storage Requirements
 
@@ -77,22 +78,41 @@ pack:
       - image: docker.io/grafana/loki:3.7.9
       - image: docker.io/grafana/loki-canary:3.7.9
       - image: docker.io/grafana/loki-helm-test:3.7.9
-      - image: docker.io/nginxinc/nginx-unprivileged:1.31-alpine
-      - image: ghcr.io/jkroepke/access-log-exporter:0.4.21
+      - image: docker.io/nginx/nginx-unprivileged:1.31-alpine
+      - image: docker.io/envoyproxy/envoy:distroless-v1.39.1
+      - image: ghcr.io/jkroepke/access-log-exporter:1.0.2
       - image: docker.io/library/memcached:1.6.45-alpine
-      - image: docker.io/prom/memcached-exporter:v0.17.0
-      - image: docker.io/kiwigrid/k8s-sidecar:2.11.2
+      - image: docker.io/prom/memcached-exporter:v0.18.0
+      - image: docker.io/kiwigrid/k8s-sidecar:2.14.3
       - image: registry.k8s.io/kubectl:v1.37.0
 ```
 
 ### Storage Example
 
+The package defaults to `loki.storage.type: filesystem`, which renders and runs out of the
+box for the single-replica Monolithic install this package ships:
+
 ```yaml
 loki:
   storage:
+    type: filesystem
+```
+
+For object storage, set the backend to `s3` and supply the bucket names. `bucketNames` is
+mandatory when `storage.type` is `s3` — the chart fails to render without it:
+
+```yaml
+loki:
+  storage:
+    type: s3
     bucketNames:
       chunks: loki-chunks
       ruler: loki-ruler
+      admin: loki-admin
+    s3:
+      endpoint: s3.example.com
+      accessKeyId: <access-key>
+      secretAccessKey: <secret-key>
 ```
 
 ---
@@ -108,6 +128,12 @@ helm upgrade loki grafana-community/loki \
 ```
 
 ### Important Upgrade Considerations
+
+#### From 18.x to 21.x
+
+- If you switch to `s3` object storage, `loki.storage.bucketNames` is now mandatory and must be set, or the chart fails to render
+- The vendored Rollout Operator moved from 0.52.0 to 0.54.0
+- The embedded MinIO subchart is no longer vendored; supply external object storage
 
 #### From 17.x to 18.x
 
@@ -128,7 +154,7 @@ helm upgrade loki grafana-community/loki \
 
 #### Kubernetes Compatibility
 
-- Kubernetes 1.25+ required
+- Kubernetes 1.29+ required (upstream chart: >= 1.25.0)
 - Deprecated API versions removed
 
 ---
