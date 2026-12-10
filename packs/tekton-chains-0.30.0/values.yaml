@@ -1,0 +1,5 @@
+pack:
+  content:
+    images:
+      - image: ghcr.io/tektoncd/chains/github.com/tektoncd/chains/cmd/controller:v0.30.0@sha256:eb11942a75f076212141b440ecec6497f7a4717fb653cde0c5ed04dae6be4d41
+  namespace: "tekton-chains"
