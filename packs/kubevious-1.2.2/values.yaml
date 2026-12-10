@@ -17,9 +17,7 @@ charts:
   kubevious:
 
     nameOverride: "kubevious"
-    fullnameOverride: "kubevious"
-    cluster:
-      domain: cluster.local    
+    fullnameOverride: "kubevious"    
     ###
     ### INGRESS
     ###
