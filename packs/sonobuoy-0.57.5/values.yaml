@@ -1,6 +1,6 @@
 pack:
   content:
     images:
-      - image: sonobuoy/sonobuoy:0.57.5
-      - image: sonobuoy/systemd-logs:v0.4
+      - image: docker.io/sonobuoy/sonobuoy:v0.57.5
+      - image: docker.io/sonobuoy/systemd-logs:v0.4
   namespace: "sonobuoy"
