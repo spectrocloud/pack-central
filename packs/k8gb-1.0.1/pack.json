@@ -20,7 +20,7 @@
       {
         "packName": "kubernetes",
         "layer": "k8s",
-        "minVersion": "1.29",
+        "minVersion": "1.32",
         "maxVersion": "",
         "type": "optional"
       }

@@ -3,7 +3,6 @@ pack:
     images:
       - image: registry.k8gb.io/k8gb-io/k8gb:v1.0.1
       - image: registry.k8gb.io/k8gb-io/k8s_crd:v0.7.0
-      - image: coredns/coredns:1.14.7
       - image: registry.k8s.io/external-dns/external-dns:v0.23.0
       - image: otel/opentelemetry-collector:0.162.0
       - image: jaegertracing/all-in-one:1.76.0
