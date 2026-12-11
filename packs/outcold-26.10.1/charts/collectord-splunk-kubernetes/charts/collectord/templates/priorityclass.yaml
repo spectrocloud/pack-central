@@ -1,0 +1,12 @@
+{{- /* The class both workloads run under instead of the built-in ones
+(collectord.priorityClassOwn), when the chart is to create it. */ -}}
+{{- $own := include "collectord.priorityClassOwn" . -}}
+{{- if and $own .Values.priorityClass.create -}}
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: {{ $own | quote }}
+  labels:
+    {{- include "collectord.labels" . | nindent 4 }}
+value: {{ .Values.priorityClass.value | int }}
+{{- end }}

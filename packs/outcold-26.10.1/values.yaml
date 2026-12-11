@@ -1,0 +1,926 @@
+pack:
+  content:
+    images:
+      - image: registry.outcold.solutions/outcoldsolutions/collectorforkubernetes:26.10.1
+  namespace: collectorforkubernetes
+  namespaceLabels:
+    "collectorforkubernetes": "pod-security.kubernetes.io/enforce=privileged" 
+
+charts:
+  collectord-splunk-kubernetes:
+    collectord:
+      image:
+        repository: registry.outcold.solutions/outcoldsolutions/collectorforkubernetes
+      
+      clusterRole:
+        name: ""
+        create: true
+      
+      # Liveness/readiness probes on /healthz and /readyz, at configuration.general's
+      # httpServerBinding port; set httpGet.port when a configMap file sets the binding.
+      daemonset:
+        livenessProbe:
+          httpGet:
+            host: 127.0.0.1
+            path: /healthz
+          initialDelaySeconds: 120
+          periodSeconds: 60
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            host: 127.0.0.1
+            path: /readyz
+          initialDelaySeconds: 10
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 3
+      deployment:
+        livenessProbe:
+          httpGet:
+            path: /healthz
+          initialDelaySeconds: 120
+          periodSeconds: 60
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /readyz
+          initialDelaySeconds: 10
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+      configuration:
+        general:
+          # IMPORTANT: Please review license https://www.outcoldsolutions.com/legal/license-agreement/
+          # and accept license by changing the value to *true*
+          acceptLicense: false
+          license: ""
+          dataPath: "./data/"
+          logLevel: info
+          httpServerBinding: "127.0.0.1:11888"
+          "httpServerEndpoints.health": true
+          "httpServerEndpoints.ready": true
+          "httpServerEndpoints.metrics": false
+          "httpServerEndpoints.pprof": false
+          httpServerLog: false
+          telemetryEndpoint: "https://license.outcold.solutions/telemetry/"
+          licenseEndpoint: "https://license.outcold.solutions/license/"
+          licenseServerProxyUrl: ""
+          licenseServerProxyBasicAuth: ""
+          hostname: ""
+          defaultOutput: "splunk"
+          defaultIndexType: events
+          fileInputBufferSize: "8kb"
+          fileInputLineMaxSize: "1mb"
+          fields:
+            kubernetes_cluster: "-"
+          ec2Metadata: {}
+          annotationsSubdomain: ""
+          thruputPerSecond: ""
+          tooOldEvents: ""
+          tooNewEvents: ""
+          fieldsSeparator: ""
+          autoSkipGzipFiles: true
+          "multioutput.async": true
+          "multioutput.asyncBufferSize": 100
+          kubernetes:
+            serviceURL: ""
+            nodeName: ""
+            tokenPath: /var/run/secrets/kubernetes.io/serviceaccount/token
+            certPath: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            timeout: 30m
+            metadataTTL: 30s
+            volumesRootDir: /rootfs/var/lib/kubelet/
+            includeAnnotations: []
+            excludeLabels: []
+            crossNamespaceUserOutputs: false
+            watch:
+              - 'v1/namespace'
+              - 'apps/v1/deployment'
+              - 'collectord.io/v1/configuration'
+          crio:
+            url: unix:///rootfs/var/run/crio/crio.sock
+            timeout: 1m
+          containerd:
+            runtimePath: /rootfs/var/run/containerd
+            namespace: k8s.io
+        licenseClient:
+          url: ""
+          basicAuth: ""
+          insecure: false
+          capath: ""
+          caname: ""
+          proxyUrl: ""
+          proxyBasicAuth: ""
+        pipeJoin:
+          disabled: false
+          maxInterval: 100ms
+          maxWait: 1s
+          maxSize: 1MB
+          patternRegex: '^[^\s]'
+        pipeReplace: []
+        pipeHash: []
+        # Log lines no thruput cap holds back and no sampling drops, per workload; over a spent cap
+        # a selected workload drops its other lines. Select by kubernetes_namespace: pod, container
+        # and image names are the workload owner's to choose.
+        # - name: payments-audit
+        #   patternRegex: '^AUDIT'
+        #   matchRegex:
+        #     kubernetes_namespace: '^payments$'
+        pipeThruputExempt: []
+        pipeEventCount:
+          disabled: true
+          labels: []
+          fields: []
+          maxSeries: 0
+        
+        outputs:
+          splunk:
+            default:
+              url: ""
+              urls: []
+              urlSelection: random
+              token: ""
+              insecure: false
+              minTLSVersion: ""
+              maxTLSVersion: ""
+              caPath: ""
+              caName: ""
+              clientCertPath: ""
+              clientKeyPath: ""
+              frequency: 5s
+              batchSize: 768K
+              events: 50
+              proxyUrl: ""
+              proxyBasicAuth: ""
+              ackUrl: ""
+              ackUrls: []
+              ackEnabled: false
+              ackTimeout: 3m
+              timeout: 30s
+              idleConnTimeout: 5m
+              dedicatedClientPerIndex: true
+              incorrectIndexBehavior: RedirectToDefault
+              compressionLevel: default
+              threads: 2
+              threadsAlgorithm: "weighted"
+              maxConnsPerHost:
+              excludeFields: []
+              duplicateFieldsWithUnderscore: false
+              requireExplicitIndex: false
+              defaultMetricsIndex: ""
+              maximumMessageLength: ""
+              includeEventID: false
+              queueSize: 1024
+              timestampPrecision: 
+      
+        inputs:
+          collectordMetrics:
+            disabled: false
+            type: "kubernetes_prometheus"
+            interval: 1m
+            output: ""
+            index: ""
+            metricsIndex: ""
+            metricsOutput: ""
+            whitelist:
+            - "^file_input_open$"
+            - "^file_input_read_bytes$"
+            - "^kubernetes_handlers$"
+            - "^pipe$"
+            - "^pipelines_num$"
+            - "^splunk_post_bytes_sum.*$"
+            - "^splunk_post_events_count_sum.*$"
+            - "^splunk_post_failed_requests$"
+            - "^splunk_post_message_max_lag_seconds_bucket.*$"
+            - "^splunk_post_requests_seconds_sum.*$"
+            - "^splunk_post_retries_required_sum.*$"
+            blacklist: []
+        
+          prometheusAuto:
+            disabled: false
+            type: "kubernetes_prometheus"
+            index: ""
+            metricsIndex: ""
+            metricsOutput: ""
+            interval: 60s
+            includeHelp: true
+            timeout: 30s
+            output: ""
+            authorization: []
+        
+          systemStats:
+            disabled:
+              host: false
+              cgroup: false
+            pathCgroups: /rootfs/sys/fs/cgroup
+            pathProc: /rootfs/proc
+            statsInterval: 30s
+            type:
+              host: "kubernetes_stats_v2_host"
+              cgroup: "kubernetes_stats_v2_cgroup"
+            index:
+              host: ""
+              cgroup: ""
+            metricsIndex:
+              host: ""
+              cgroup: ""
+            metricsOutput:
+              host: ""
+              cgroup: ""
+            output:
+              host: ""
+              cgroup: ""
+          
+          procStats:
+            disabled: false
+            pathProc: /rootfs/proc
+            statsInterval: 30s
+            type: "kubernetes_proc_stats_v2"
+            index:
+              host: ""
+              cgroup: ""
+            metricsIndex: ""
+            metricsOutput: ""
+            includeSystemThreads: false
+            output:
+              host: ""
+              cgroup: ""
+            hideArgs: false
+            
+          netStats:
+            disabled: false
+            pathProc: /rootfs/proc
+            statsInterval: 30s
+            type: "kubernetes_net_stats_v2"
+            index:
+              host: ""
+              cgroup: ""
+            metricsIndex:
+              host: ""
+              cgroup: ""
+            metricsOutput:
+              host: ""
+              cgroup: ""
+            output:
+              host: ""
+              cgroup: ""
+          
+          netSocketTable:
+            disabled: false
+            pathProc: /rootfs/proc
+            statsInterval: 30s
+            type: "kubernetes_net_socket_table"
+            index:
+              host: ""
+              cgroup: ""
+            output:
+              host: ""
+              cgroup: ""
+            group: true
+            disableLookup: false
+            
+          mountStats:
+            disabled: false
+            statsInterval: 30s
+            # root: the kubelet's filesystem; auto: every real filesystem of the node, filtered by
+            # include (filesystem type) and exclude (mount point) regular expressions.
+            mounts: root
+            include: ""
+            exclude: ""
+            type: "kubernetes_mount_stats"
+            index: ""
+            metricsIndex: ""
+            metricsOutput: ""
+            output: ""
+          
+          diskStats:
+            disabled: false
+            statsInterval: 30s
+            type: "kubernetes_disk_stats"
+            index: ""
+            metricsIndex: ""
+            metricsOutput: ""
+            output: ""
+            
+          containerLogs:
+            disabled: false
+            type: "kubernetes_logs"
+            path: "/rootfs/var/lib/docker/containers/"
+            crioPath: "/rootfs/var/log/pods/"
+            pollingInterval: 250ms
+            walkingInterval: 5s
+            verboseFields: false
+            index: ""
+            joinPartialEvents: true
+            stripTerminalEscapeSequences: false
+            stripTerminalEscapeSequencesRegex: '(\x1b\[\d{1,3}(;\d{1,3})*m)|(\x07)|(\x1b]\d+(\s\d)?;[^\x07]+\x07)|(.*\x1b\[K)'
+            samplingPercent: -1
+            samplingKey: ""
+            output: ""
+            thruputPerSecond: ""
+            tooOldEvents: ""
+            tooNewEvents: ""
+            # Read rotated logs the kubelet compressed before Collectord got to them; false counts them lost.
+            readCompressed: true
+            compressedInflateBudget: 256MiB
+            # Repeat grouping, folding (lossy) and pattern reports: off unless true here or in a
+            # workload's logs-repeat/fold/patterns-enabled annotation.
+            repeatEnabled: false
+            foldEnabled: false
+            patternsEnabled: false
+            
+          applicationLogs:
+            disabled: false
+            root: /rootfs/
+            syncInterval: 5s
+            glob: "*.log*"
+            pollingInterval: 250ms
+            walkingInterval: 5s
+            verboseFields: false
+            type: "kubernetes_logs"
+            index: ""
+            eventPatternRegex: '^[^\s]'
+            eventPatternMaxInterval: 100ms
+            eventPatternMaxWait: 1s
+            eventPatternMaxSize: 1MB
+            samplingPercent: -1
+            samplingKey: ""
+            output: ""
+            thruputPerSecond: ""
+            tooOldEvents: ""
+            tooNewEvents: ""
+            maxHoldAfterClose: 1800s
+            repeatEnabled: false
+            foldEnabled: false
+            patternsEnabled: false
+          
+          hostLogs:
+            "audit-logs":
+              disabled: false
+              controlPlaneOnly: true
+              path: '/rootfs/var/log/kube-apiserver/'
+              glob: 'audit*.log'
+              match: ""
+              recursive: false
+              pollingInterval: 250ms
+              walkingInterval: 5s
+              verboseFields: false
+              type: "kubernetes_host_logs"
+              index: ""
+              extraction: '(?P<message>.*"stageTimestamp":"(?P<timestamp>[^"]+)".*)'
+              extractionMessageField: 'message'
+              timestampField: 'timestamp'
+              timestampFormat: '2006-01-02T15:04:05.999999999Z07:00'
+              timestampLocation: ""
+              samplingPercent: -1
+              samplingKey: ""
+              output: ""
+              thruputPerSecond: ""
+              tooOldEvents: ""
+              tooNewEvents: ""
+              eventPattern: ""
+              blacklist: []
+              whitelist: []
+              thruputExempt: []
+              repeatEnabled: false
+              foldEnabled: false
+              patternsEnabled: false
+            # Off: rsyslog writes these files from the journal journald reads, so lines would arrive
+            # twice. On nodes without journald, turn this on and journald off.
+            "syslog":
+              disabled: true
+              path: '/rootfs/var/log/'
+              glob: ""
+              match: '^(syslog|messages|auth\.log)(.[\d\-]+)?$'
+              recursive: false
+              pollingInterval: 250ms
+              walkingInterval: 5s
+              verboseFields: false
+              type: "kubernetes_host_logs"
+              index: ""
+              extraction: '^(?P<timestamp>[A-Za-z]+\s+\d+\s\d+:\d+:\d+|\d{4}-\d{2}-\d{2}T\S+)\s(?P<syslog_hostname>[^\s]+)\s(?P<syslog_component>[^:\[]+)(\[(?P<syslog_pid>\d+)\])?: (.+)$'
+              extractionMessageField: ""
+              # the fields naming the process that wrote a line, which groups its lines apart
+              extractionWriterFields: "syslog_hostname, syslog_component, syslog_pid"
+              timestampField: "timestamp"
+              # RFC 3339 or the traditional `Jan 2 15:04:05`
+              timestampFormat: "@syslog"
+              timestampSetMonth: false
+              timestampSetDay: false
+              timestampLocation: "Local"
+              samplingPercent: -1
+              samplingKey: ""
+              output: ""
+              thruputPerSecond: ""
+              tooOldEvents: ""
+              tooNewEvents: ""
+              eventPattern: '^[^\s]'
+              blacklist: []
+              whitelist: []
+              thruputExempt: []
+              repeatEnabled: false
+              foldEnabled: false
+              patternsEnabled: false
+            "logs":
+              disabled: false
+              path: '/rootfs/var/log/'
+              glob: ""
+              match: '^(([\w\-.]+\.log(.[\d\-]+)?)|(docker))$'
+              # the files rsyslog writes from the journal on Debian and Ubuntu, which journald reads
+              exclude: '^(auth|cron|daemon|kern|lpr|mail|user|ufw)\.log(.[\d\-]+)?$'
+              recursive: false
+              pollingInterval: 250ms
+              walkingInterval: 5s
+              verboseFields: false
+              type: "kubernetes_host_logs"
+              index: ""
+              extraction: ''
+              extractionMessageField: ""
+              timestampField: ""
+              timestampFormat: ""
+              timestampSetMonth: false
+              timestampSetDay: false
+              timestampLocation: ""
+              samplingPercent: -1
+              samplingKey: ""
+              output: ""
+              thruputPerSecond: ""
+              tooOldEvents: ""
+              tooNewEvents: ""
+              eventPattern: '^[^\s]'
+              blacklist: []
+              whitelist: []
+              thruputExempt: []
+              repeatEnabled: false
+              foldEnabled: false
+              patternsEnabled: false
+            
+          
+          journald:
+            disabled: false
+            path:
+              persistent: /rootfs/var/log/journal/
+              volatile: /rootfs/run/log/journal/
+            pollingInterval: 250ms
+            startFromRel: ""
+            type: "kubernetes_host_logs"
+            index: ""
+            samplingPercent: -1
+            samplingKey: ""
+            reopenInterval: 1h
+            output: ""
+            thruputPerSecond: ""
+            tooOldEvents: ""
+            tooNewEvents: ""
+            eventPattern: '^[^\s]'
+            blacklist: []
+            whitelist: []
+            thruputExempt: []
+            spawnExternalProcess: false
+            repeatEnabled: false
+            foldEnabled: false
+            patternsEnabled: false
+            
+          # Scripts run on every node, their output sent as events: each entry is an
+          # [input.script::<name>] stanza (quote arg.<n> and env.<n>). root: /rootfs runs it with the
+          # node's shell and tools. A script runs only when root owns it and every directory above it,
+          # writable by no one else.
+          scripts: {}
+            # uptime:
+            #   command: /opt/scripts/uptime.sh
+            #   "arg.1": "--pretty"
+            #   "env.1": "TZ=UTC"
+            #   root: /rootfs
+            #   user: nobody
+            #   interval: 5m
+            #   timeout: 60s
+            #   format: event
+            #   type: kubernetes_uptime
+
+          diagnostics:
+            # Collectord can report if node reboot is required (uncomment to use it)
+            node-reboot-required:
+              path: /rootfs/run/reboot-required*
+              interval: "1h"
+            # See https://www.kernel.org/doc/Documentation/admin-guide/hw-vuln/index.rst
+            # And https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-devices-system-cpu
+            cpu-vulnerabilities:
+              path: /rootfs/sys/devices/system/cpu/vulnerabilities/*
+              interval: 1h
+              
+          prometheus:
+            # Each entry is an [input.prometheus::<name>] stanza, scraped by the DaemonSet on every node.
+            #
+            # The "WHERE" of the scrape is controlled by one of four keys:
+            #   podSelector:   the pods on this node a label selector matches, in podNamespace,
+            #                  at portName or port (podSelectors adds alternatives)
+            #   endpointSlice: <svc>.<ns>  - per-pod fan-out via discovery.k8s.io/v1.EndpointSlice
+            #   service:       <svc>.<ns>  - hit the ClusterIP, kube-proxy load-balances
+            #   endpoint(s):   literal URL(s) - no Kubernetes discovery; the first that answers
+            # When endpointSlice or service is used, set port (number) or portName
+            # (matches EndpointSlice port name), plus scheme (http/https) and path.
+            # Beside a podSelector, endpoint(s) are the fallback on a node without a matching pod,
+            # limited to the nodes nodeSelector matches.
+            #
+            # Example - scheduler reached through a headless discovery Service:
+            # "scheduler-via-discovery":
+            #   nodeSelector: node-role.kubernetes.io/control-plane
+            #   disabled: false
+            #   type: "kubernetes_prometheus"
+            #   source: "scheduler"
+            #   interval: "60s"
+            #   timeout: "60s"
+            #   endpointSlice: kube-scheduler-collectorforkubernetes-discovery.kube-system
+            #   port: 10259
+            #   scheme: https
+            #   path: /metrics
+            #   tokenPath: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+            #   certPath: ""
+            #   clientCertPath: ""
+            #   insecure: true
+            #   includeHelp: true
+            "kubelet":
+              disabled: false
+              type: "kubernetes_prometheus"
+              index: ""
+              metricsIndex: ""
+              metricsOutput: ""
+              host: '${KUBERNETES_NODENAME}'
+              source: "kubelet"
+              interval: "60s"
+              timeout: "60s"
+              # The node IP, not loopback, which a host-network pod could bind to take the token.
+              # Set insecure: false where the cluster CA signs the kubelet's serving certificate.
+              endpoint: ""
+              endpoints:
+                - 'https://${KUBERNETES_NODEIP}:10250/metrics'
+              tokenPath: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+              certPath: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+              clientCertPath: ""
+              clientKeyPath: ""
+              insecure: true
+              includeHelp: false
+              output: ""
+              whitelist:
+                - '^kubernetes_build_info$'
+                - '^kubelet_runtime_operations_duration_seconds_sum$'
+                - '^kubelet_runtime_operations_errors_total$'
+                - '^kubelet_cgroup_manager_duration_seconds_sum$'
+                - '^storage_operation_duration_seconds_sum$'
+                - '^kubelet_volume_stats_.+$'
+                - '^kubelet_running_pods$'
+                - '^kubelet_running_containers$'
+                - '^kubelet_desired_pods$'
+                - '^kubelet_pleg_relist_duration_seconds_sum$'
+                - '^kubelet_pod_start_duration_seconds_sum$'
+                - '^kubelet_pod_worker_duration_seconds_sum$'
+                - '^kubelet_started_pods_errors_total$'
+                - '^kubelet_certificate_manager_client_ttl_seconds$'
+                - '^rest_client_requests_total$'
+                - '^rest_client_request_duration_seconds_sum$'
+                - '^process_cpu_seconds_total$'
+                - '^process_resident_memory_bytes$'
+                - '^process_virtual_memory_bytes$'
+                - '^process_open_fds$'
+                - '^process_max_fds$'
+                - '^go_goroutines$'
+                - '^process_start_time_seconds$'
+              blacklist: []
+            "kube-proxy":
+              disabled: false
+              type: "kubernetes_prometheus"
+              index: ""
+              metricsIndex: ""
+              metricsOutput: ""
+              host: '${KUBERNETES_NODENAME}'
+              source: "kube-proxy"
+              interval: "60s"
+              timeout: "60s"
+              endpoint: ""
+              endpoints:
+                - 'http://127.0.0.1:10249/metrics'
+              tokenPath: ""
+              certPath: ""
+              clientCertPath: ""
+              clientKeyPath: ""
+              insecure: true
+              includeHelp: false
+              output: ""
+              whitelist:
+                - '^kubernetes_build_info$'
+                - '^kubeproxy_network_programming_duration_seconds_sum$'
+                - '^kubeproxy_sync_proxy_rules_duration_seconds_sum$'
+                - '^kubeproxy_sync_proxy_rules_last_timestamp_seconds$'
+                - '^kubeproxy_sync_proxy_rules_last_queued_timestamp_seconds$'
+                - '^kubeproxy_sync_proxy_rules_endpoint_changes_pending$'
+                - '^kubeproxy_sync_proxy_rules_endpoint_changes_total$'
+                - '^kubeproxy_sync_proxy_rules_service_changes_pending$'
+                - '^kubeproxy_sync_proxy_rules_service_changes_total$'
+                - '^kubeproxy_sync_proxy_rules_iptables_total$'
+                - '^kubeproxy_sync_proxy_rules_no_local_endpoints_total$'
+                - '^kubeproxy_iptables_ct_state_invalid_dropped_packets_total$'
+                - '^kubeproxy_conntrack_reconciler_deleted_entries_total$'
+                - '^process_cpu_seconds_total$'
+                - '^process_resident_memory_bytes$'
+                - '^process_virtual_memory_bytes$'
+                - '^process_open_fds$'
+                - '^process_max_fds$'
+                - '^go_goroutines$'
+                - '^process_start_time_seconds$'
+              blacklist: []
+            "kubernetes-api":
+              disabled: false
+              type: "kubernetes_prometheus"
+              index: ""
+              metricsIndex: ""
+              metricsOutput: ""
+              host: '${KUBERNETES_NODENAME}'
+              source: "kubernetes-api"
+              interval: "60s"
+              timeout: "60s"
+              podNamespace: kube-system
+              podSelector: component=kube-apiserver
+              portName: probe-port
+              port: 6443
+              scheme: https
+              path: /metrics
+              nodeSelector: node-role.kubernetes.io/control-plane
+              endpoint: ""
+              endpoints:
+                - 'https://127.0.0.1:6443/metrics'
+                - "https://${KUBERNETES_SERVICE_HOST}:${KUBERNETES_SERVICE_PORT}/metrics"
+              tokenPath: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+              certPath: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+              caName: kubernetes
+              clientCertPath: ""
+              clientKeyPath: ""
+              insecure: false
+              includeHelp: false
+              output: ""
+              whitelist:
+                - '^kubernetes_build_info$'
+                - '^authenticated_user_requests$'
+                - '^apiserver_request_total$'
+                - '^apiserver_current_inflight_requests$'
+                - '^apiserver_flowcontrol_current_inqueue_requests$'
+                - '^apiserver_request_terminations_total$'
+                - '^apiserver_client_certificate_expiration_seconds_bucket$'
+                - '^apiserver_audit_event_total$'
+                - '^apiserver_audit_error_total$'
+                - '^apiserver_resource_objects$'
+                - '^apiserver_storage_objects$'
+                - '^process_cpu_seconds_total$'
+                - '^process_resident_memory_bytes$'
+                - '^process_virtual_memory_bytes$'
+                - '^process_open_fds$'
+                - '^process_max_fds$'
+                - '^go_goroutines$'
+                - '^process_start_time_seconds$'
+                - '^apiserver_request_duration_seconds_sum$'
+              blacklist: []
+            "scheduler":
+              disabled: false
+              type: "kubernetes_prometheus"
+              index: ""
+              metricsIndex: ""
+              metricsOutput: ""
+              host: '${KUBERNETES_NODENAME}'
+              source: "scheduler"
+              interval: "60s"
+              timeout: "60s"
+              podNamespace: kube-system
+              podSelector: component=kube-scheduler
+              podSelectors:
+                kops: k8s-app=kube-scheduler
+              port: 10259
+              scheme: https
+              path: /metrics
+              nodeSelector: node-role.kubernetes.io/control-plane
+              endpoint: ""
+              endpoints:
+                - "https://127.0.0.1:10259/metrics"
+              tokenPath: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+              certPath: ""
+              clientCertPath: ""
+              clientKeyPath: ""
+              insecure: true
+              includeHelp: false
+              output: ""
+              whitelist:
+                - '^kubernetes_build_info$'
+                - '^scheduler_scheduling_attempt_duration_seconds_sum$'
+                - '^scheduler_scheduling_algorithm_duration_seconds_sum$'
+                - '^scheduler_pending_pods$'
+                - '^scheduler_schedule_attempts_total$'
+                - '^scheduler_queue_incoming_pods_total$'
+                - '^scheduler_preemption_attempts_total$'
+                - '^leader_election_master_status$'
+                - '^rest_client_requests_total$'
+                - '^rest_client_request_duration_seconds_sum$'
+                - '^process_cpu_seconds_total$'
+                - '^process_resident_memory_bytes$'
+                - '^process_virtual_memory_bytes$'
+                - '^process_open_fds$'
+                - '^process_max_fds$'
+                - '^go_goroutines$'
+                - '^process_start_time_seconds$'
+              blacklist: []
+            "controller-manager":
+              disabled: false
+              type: "kubernetes_prometheus"
+              index: ""
+              metricsIndex: ""
+              metricsOutput: ""
+              host: '${KUBERNETES_NODENAME}'
+              source: "controller-manager"
+              interval: "60s"
+              timeout: "60s"
+              podNamespace: kube-system
+              podSelector: component=kube-controller-manager
+              podSelectors:
+                kops: k8s-app=kube-controller-manager
+              port: 10257
+              scheme: https
+              path: /metrics
+              nodeSelector: node-role.kubernetes.io/control-plane
+              endpoint: ""
+              endpoints:
+                - "https://127.0.0.1:10257/metrics"
+              tokenPath: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+              certPath: ""
+              clientCertPath: ""
+              clientKeyPath: ""
+              insecure: true
+              includeHelp: false
+              output: ""
+              whitelist:
+                - '^kubernetes_build_info$'
+                - '^node_collector_zone_size$'
+                - '^node_collector_zone_health$'
+                - '^node_collector_unhealthy_nodes_in_zone$'
+                - '^node_collector_evictions_total$'
+                - '^workqueue_depth$'
+                - '^workqueue_retries_total$'
+                - '^workqueue_longest_running_processor_seconds$'
+                - '^leader_election_master_status$'
+                - '^rest_client_requests_total$'
+                - '^rest_client_request_duration_seconds_sum$'
+                - '^process_cpu_seconds_total$'
+                - '^process_resident_memory_bytes$'
+                - '^process_virtual_memory_bytes$'
+                - '^process_open_fds$'
+                - '^process_max_fds$'
+                - '^go_goroutines$'
+                - '^process_start_time_seconds$'
+              blacklist: []
+            "etcd":
+              disabled: false
+              type: "kubernetes_prometheus"
+              index: ""
+              metricsIndex: ""
+              metricsOutput: ""
+              host: '${KUBERNETES_NODENAME}'
+              source: "etcd"
+              interval: "60s"
+              timeout: "60s"
+              # etcd's plain-HTTP metrics port. Its client port 2379 needs a client certificate
+              # (under /rootfs), which also grants full access to etcd's data.
+              podNamespace: kube-system
+              podSelector: component=etcd
+              portName: probe-port
+              port: 2381
+              scheme: http
+              path: /metrics
+              nodeSelector: node-role.kubernetes.io/control-plane
+              endpoint: ""
+              endpoints:
+                - "http://127.0.0.1:2381/metrics"
+              tokenPath: ""
+              certPath: ""
+              clientCertPath: ""
+              clientKeyPath: ""
+              insecure: false
+              includeHelp: false
+              output: ""
+              whitelist:
+                - '^etcd_server_leader_changes_seen_total$'
+                - '^etcd_server_has_leader$'
+                - '^etcd_server_is_leader$'
+                - '^etcd_server_proposals_committed_total$'
+                - '^etcd_server_proposals_applied_total$'
+                - '^etcd_server_proposals_pending$'
+                - '^etcd_server_proposals_failed_total$'
+                - '^etcd_disk_wal_fsync_duration_seconds_sum$'
+                - '^etcd_disk_wal_fsync_duration_seconds_bucket$'
+                - '^etcd_disk_backend_commit_duration_seconds_sum$'
+                - '^etcd_disk_backend_commit_duration_seconds_bucket$'
+                - '^etcd_network_client_grpc_.*$'
+                - '^grpc_server_handled_total$'
+                - '^etcd_network_peer_round_trip_time_seconds_bucket$'
+                - '^etcd_network_peer_sent_failures_total$'
+                - '^etcd_mvcc_db_total_size_in_bytes$'
+                - '^etcd_mvcc_db_total_size_in_use_in_bytes$'
+                - '^etcd_server_quota_backend_bytes$'
+                - '^etcd_debugging_mvcc_keys_total$'
+                - '^etcd_server_slow_apply_total$'
+                - '^etcd_server_slow_read_indexes_total$'
+                - '^etcd_server_read_indexes_failed_total$'
+                - '^etcd_server_health_failures$'
+                - '^process_cpu_seconds_total$'
+                - '^process_resident_memory_bytes$'
+                - '^process_virtual_memory_bytes$'
+                - '^process_open_fds$'
+                - '^process_max_fds$'
+                - '^go_goroutines$'
+                - '^process_start_time_seconds$'
+                - '^etcd_server_version$'
+                - '^etcd_cluster_version$'
+                - '^etcd_server_go_version$'
+                - '^etcd_server_id$'
+                - '^etcd_network_peer_round_trip_time_seconds_sum$'
+              blacklist: []
+              # Most gRPC method and code series stay 0: send each once it first rises.
+              skipZeroCounters:
+                - '^grpc_server_handled_total$'
+            "coredns":
+              disabled: false
+              type: "kubernetes_prometheus"
+              index: ""
+              metricsIndex: ""
+              metricsOutput: ""
+              host: '${KUBERNETES_NODENAME}'
+              source: "coredns"
+              interval: "60s"
+              timeout: "60s"
+              podNamespace: kube-system
+              podSelector: k8s-app in (kube-dns,coredns)
+              port: 9153
+              # The legacy kube-dns carries the same label and declares no 9153.
+              portDeclared: true
+              scheme: http
+              path: /metrics
+              endpoint: ""
+              endpoints: []
+              tokenPath: ""
+              certPath: ""
+              clientCertPath: ""
+              clientKeyPath: ""
+              insecure: false
+              includeHelp: false
+              output: ""
+              whitelist:
+                - '^coredns_.+$'
+                - '^go_gc_duration_seconds$'
+                - '^go_goroutines$'
+                - '^go_memstats_heap_inuse_bytes$'
+                - '^process_cpu_seconds_total$'
+                - '^process_network_receive_bytes_total$'
+                - '^process_network_transmit_bytes_total$'
+                - '^process_open_fds$'
+                - '^process_resident_memory_bytes$'
+                - '^process_start_time_seconds$'
+                - '^process_virtual_memory_bytes$'
+              blacklist: []
+          kubernetesEvents:
+            disabled: false
+            type: "kubernetes_events"
+            index: ""
+            output: ""
+            excludeManagedFields: true
+          kubernetesWatch:
+            "pods":
+              disabled: false
+              refresh: 45m
+              apiVersion: v1
+              kind: Pod
+              namespace: ""
+              type: "kubernetes_objects"
+              index: ""
+              output: ""
+              modifyValues: []
+              excludeManagedFields: true
+            "resourcequota":
+              disabled: false
+              refresh: 45m
+              apiVersion: v1
+              kind: ResourceQuota
+              namespace: ""
+              type: "kubernetes_objects"
+              index: ""
+              output: ""
+              modifyValues: []
+              excludeManagedFields: true
+            "nodes":
+              disabled: false
+              refresh: 45m
+              apiVersion: v1
+              kind: Node
+              namespace: ""
+              type: "kubernetes_objects"
+              index: ""
+              output: ""
+              modifyValues: []
+              excludeManagedFields: true
