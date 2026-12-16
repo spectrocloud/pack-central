@@ -1,0 +1,8 @@
+pack:
+  content:
+    images:
+      - image: ghcr.io/tektoncd/pipeline/controller-10a3e32792f33651396d02b6855a6e36:v1.18.0@sha256:3d0910d54c4f96d714c4926d6c2713d818e2eade2be25f1300b472cdc1e23916
+      - image: ghcr.io/tektoncd/pipeline/events-a9042f7efb0cbade2a868a1ee5ddd52c:v1.18.0@sha256:3a255940accf019c4cb6065068e68720a381934dbdcdc1137e390d56999e99fa
+      - image: ghcr.io/tektoncd/pipeline/resolvers-ff86b24f130c42b88983d3c13993056d:v1.18.0@sha256:206dec94a4de1675cd24461e482b56c322b28d4198c008e43814653c7123d68c
+      - image: ghcr.io/tektoncd/pipeline/webhook-d4749e605405422fd87700164e31b2d1:v1.18.0@sha256:98e1c1f9e42fd7755724eb9706ffb8acf1b339b88f56347136b6aebab2e44fc3
+  namespace: "tekton-pipelines"
