@@ -1,0 +1,44 @@
+{{- if .Values.rbac.clusterRole.enabled }}
+# ClusterRole used to discover the Kubernetes flavor (nodes/API discovery).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "runai-telemetry.fullname" . }}
+  labels:
+    {{- include "runai-telemetry.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources:
+      - secrets
+      - configmaps
+    verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - watch
+      - update
+  - apiGroups: [""]
+    resources:
+      - nodes
+    verbs:
+      - get
+      - list
+      - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "runai-telemetry.fullname" . }}
+  labels:
+    {{- include "runai-telemetry.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "runai-telemetry.fullname" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "runai-telemetry.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}
