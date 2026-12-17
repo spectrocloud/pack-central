@@ -1,0 +1,19 @@
+apiVersion: v2
+appVersion: 3.0.30
+dependencies:
+- condition: kai-resource-management.enabled
+  name: kai-resource-management
+  repository: oci://ghcr.io/kai-scheduler/kai-resource-management
+  version: ~0.18.0
+- condition: karta.enabled
+  name: karta
+  repository: oci://ghcr.io/dsx-ai-factory/workload-map
+  version: 0.2.6
+- condition: development.includeCRDsInReleaseManifest
+  name: crds
+  repository: file://charts/crds
+  version: 0.0.0
+description: Run:ai Cluster Installation
+kubeVersion: '>=1.30.0-0'
+name: runai-cluster
+version: 3.0.30
