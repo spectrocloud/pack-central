@@ -74,3 +74,7 @@ c9f6f8d1c46e6bcbde37938b891053075174f1bc:packs/nvidia-nvsentinel-v1.19.0/charts/
 4b60aa98584499bb2c374325ca7d2bca65a9e8fb:packs/nvidia-nvsentinel-v1.25.0/charts/nvsentinel/charts/mongodb-store/charts/psmdb-db/values.yaml:generic-api-key:896
 4b60aa98584499bb2c374325ca7d2bca65a9e8fb:packs/nvidia-nvsentinel-v1.25.0/charts/nvsentinel/charts/mongodb-store/charts/psmdb-db/values.yaml:generic-api-key:899
 4b60aa98584499bb2c374325ca7d2bca65a9e8fb:packs/nvidia-nvsentinel-v1.25.0/charts/nvsentinel/values-preflight-kube.yaml:generic-api-key:38
+fb102ebab3973cc21b510e915e852b999969cd2a:packs/nvidia-dpf-prereqs-26.4.0/charts/argo-cd/charts/redis-ha/README.md:private-key:165
+fb102ebab3973cc21b510e915e852b999969cd2a:packs/nvidia-dpf-prereqs-26.4.0/charts/argo-cd/charts/redis-ha/values.yaml:private-key:926
+fb102ebab3973cc21b510e915e852b999969cd2a:packs/nvidia-dpf-prereqs-26.4.0/charts/argo-cd/values.yaml:private-key:637
+fb102ebab3973cc21b510e915e852b999969cd2a:packs/nvidia-dpf-prereqs-26.4.0/charts/maintenance-operator-chart/values.yaml:private-key:75
