@@ -1,0 +1,52 @@
+{
+  "addonType": "ai",
+  "annotations": {
+    "source": "community",
+    "contributor": "spectrocloud",
+    "docsURL": "https://docs.nvidia.com/cluster-readiness-engine",
+    "architecture": "amd64,arm64",
+    "airgap": "true"
+  },
+  "cloudTypes": [
+    "all"
+  ],
+  "charts": [
+    "charts/cluster-readiness-engine-crds-v0.13.0.tgz",
+    "charts/cluster-readiness-engine-v0.13.0.tgz"
+  ],
+  "displayName": "Nvidia Cluster Readiness Engine",
+  "layer": "addon",
+  "name": "nvidia-nvcre",
+  "version": "0.13.0",
+  "constraints": {
+    "dependencies": [
+      {
+        "packName": "kubernetes",
+        "layer": "k8s",
+        "minVersion": "1.29",
+        "maxVersion": "",
+        "type": "optional"
+      },
+      {
+        "packName": "kubeflow-trainer",
+        "layer": "addon",
+        "minVersion": "2.2.1",
+        "maxVersion": "2.2.1",
+        "type": "required"
+      },
+      {
+        "packName": "nvidia-gpu-operator",
+        "layer": "addon",
+        "maxVersion": "",
+        "type": "optional"
+      },
+      {
+        "packName": "nvidia-dra-driver",
+        "layer": "addon",
+        "minVersion": "25.8.1",
+        "maxVersion": "",
+        "type": "optional"
+      }
+    ]
+  }
+}
