@@ -1,0 +1,147 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "runai-telemetry.fullname" . }}
+  labels:
+    {{- include "runai-telemetry.labels" . | nindent 4 }}
+spec:
+  {{- if and (not .Values.autoscaling.enabled) (not .Values.global.config.hpaEnabled) }}
+  replicas: {{ .Values.replicaCount | default 1 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "runai-telemetry.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "runai-telemetry.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- include "runai-telemetry.imagePullSecrets" . | nindent 6 }}
+      serviceAccountName: {{ include "runai-telemetry.serviceAccountName" . }}
+      # The service calls the Kubernetes API (configmaps, secrets, nodes); see rbac.yaml.
+      automountServiceAccountToken: true
+      {{- $podSecCtx := deepCopy .Values.podSecurityContext }}
+      {{- $secCtx := deepCopy .Values.securityContext }}
+      {{- if eq .Values.global.config.kubernetesDistribution "openshift" }}
+      {{- $_ := unset $podSecCtx "runAsUser" }}
+      {{- $_ := unset $podSecCtx "runAsGroup" }}
+      {{- $_ := unset $podSecCtx "fsGroup" }}
+      {{- $_ := unset $secCtx "runAsUser" }}
+      {{- $_ := unset $secCtx "runAsGroup" }}
+      {{- end }}
+      securityContext:
+        {{- toYaml $podSecCtx | nindent 8 }}
+
+      {{- if .Values.extraInitContainers }}
+      initContainers:
+        {{- tpl .Values.extraInitContainers $ | nindent 8 }}
+      {{- end }}
+
+      containers:
+        - name: {{ include "runai-telemetry.name" . }}
+          securityContext:
+            {{- toYaml $secCtx | nindent 12 }}
+          image: {{ include "runai-telemetry.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.port }}
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          env:
+            - name: SERVICE_NAME
+              value: {{ include "runai-telemetry.name" . }}
+            - name: GODEBUG
+              value: fips140={{ include "runai-telemetry.fipsMode" . }}
+            - name: SECRETS_MOUNT_PATH
+              value: {{ .Values.secretsMountPath | quote }}
+            - name: CONFIGMAP_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            {{- with .Values.env }}
+            {{- tpl (toYaml .) $ | nindent 12 }}
+            {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "runai-telemetry.fullname" . }}
+          volumeMounts:
+            - name: secrets
+              mountPath: {{ .Values.secretsMountPath | quote }}
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.extraVolumeMounts }}
+            {{- tpl .Values.extraVolumeMounts $ | nindent 12 }}
+            {{- end }}
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            failureThreshold: 3
+            periodSeconds: 10
+            timeoutSeconds: 1
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            failureThreshold: 3
+            periodSeconds: 10
+            timeoutSeconds: 1
+      volumes:
+        - name: secrets
+          projected:
+            sources:
+              - secret:
+                  name: {{ include "runai-telemetry.customerIdSecretName" . }}
+                  items:
+                    - key: {{ include "runai-telemetry.customerIdSecretKey" . }}
+                      path: CUSTOMER_ID
+              - secret:
+                  name: {{ include "runai-telemetry.dbUserSecretName" . }}
+                  items:
+                    - key: {{ include "runai-telemetry.dbUserSecretKey" . }}
+                      path: DB_USER
+              - secret:
+                  name: {{ include "runai-telemetry.dbPasswordSecretName" . }}
+                  items:
+                    - key: {{ include "runai-telemetry.dbPasswordSecretKey" . }}
+                      path: DB_PASSWORD
+              {{- if include "runai-telemetry.telemetryAuthSecretName" . }}
+              - secret:
+                  name: {{ include "runai-telemetry.telemetryAuthSecretName" . }}
+                  optional: true
+                  items:
+                    - key: {{ include "runai-telemetry.telemetryAuthSecretKey" . }}
+                      path: NV_TELEMETRY.CLIENT.TELEMETRY_TOKEN
+              {{- end }}
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.extraVolumes }}
+        {{- tpl .Values.extraVolumes $ | nindent 8 }}
+        {{- end }}
+
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

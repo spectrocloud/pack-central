@@ -1,0 +1,31 @@
+{
+  "addonType": "ai",
+  "annotations": {
+    "source": "community",
+    "contributor": "spectrocloud",
+    "docsURL": "https://docs.run.ai/",
+    "architecture": "amd64,arm64",
+    "airgap": "true"
+  },
+  "cloudTypes": [
+    "all"
+  ],
+  "charts": [
+    "charts/control-plane-3.0.30.tgz"
+  ],
+  "constraints": {
+    "dependencies": [
+      {
+        "packName": "kubernetes",
+        "layer": "k8s",
+        "minVersion": "1.29",
+        "maxVersion": "",
+        "type": "optional"
+      }
+    ]
+  },
+  "displayName": "Run:ai Control Plane",
+  "layer": "addon",
+  "name": "runai-control-plane",
+  "version": "3.0.30"
+}
