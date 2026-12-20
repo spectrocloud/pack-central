@@ -1,0 +1,6 @@
+apiVersion: v2
+appVersion: v0.13.0
+description: NVCRE CustomResourceDefinitions, kept current on helm upgrade
+name: cluster-readiness-engine-crds
+type: application
+version: v0.13.0
