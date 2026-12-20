@@ -13,5 +13,5 @@
     "displayName": "Kubebench",
     "layer":"addon",
     "name": "kubebench",
-    "version": "1.15.6"
+    "version": "0.15.6"
   }
