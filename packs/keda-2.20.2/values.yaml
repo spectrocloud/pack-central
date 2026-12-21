@@ -438,7 +438,7 @@ charts:
           name: foo-org-ca
           kind: ClusterIssuer
           group: cert-manager.io
-      operator: {}
+      operator:
 
     permissions:
       metricServer:

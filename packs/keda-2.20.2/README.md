@@ -5,9 +5,10 @@
 [KEDA](https://keda.sh) (Kubernetes-based Event Driven Autoscaler) is a CNCF graduated project that enables fine-grained autoscaling for event-driven Kubernetes workloads. KEDA can drive the scaling of any container in Kubernetes based on the count of events needing to be processed, including scale to and from zero.
 
 KEDA deploys three components:
-- **KEDA Operator** - Manages ScaledObjects, ScaledJobs, and TriggerAuthentications
-- **KEDA Metrics API Server** - Serves external metrics API for Kubernetes HPA
-- **KEDA Admission Webhooks** - Validates and mutates KEDA custom resources
+
+- **KEDA Operator** - Manages ScaledObjects, ScaledJobs, and TriggerAuthentications.
+- **KEDA Metrics API Server** - Serves external metrics API for Kubernetes HPA.
+- **KEDA Admission Webhooks** - Validates and mutates KEDA custom resources.
 
 ## Prerequisites
 
@@ -29,10 +30,10 @@ KEDA deploys three components:
 | `charts.keda.image.webhooks.repository` | Image repository for admission webhooks | String | `kedacore/keda-admission-webhooks` | No |
 | `charts.keda.image.pullPolicy` | Image pull policy for all components | String | `Always` | No |
 | `charts.keda.operator.replicaCount` | Number of KEDA operator replicas | Integer | `1` | No |
-| `charts.keda.operator.resources.requests.cpu` | CPU request for operator | String | `100m` | No |
-| `charts.keda.operator.resources.requests.memory` | Memory request for operator | String | `100Mi` | No |
-| `charts.keda.operator.resources.limits.cpu` | CPU limit for operator | String | `1` | No |
-| `charts.keda.operator.resources.limits.memory` | Memory limit for operator | String | `1000Mi` | No |
+| `charts.keda.resources.operator.requests.cpu` | CPU request for operator | String | `100m` | No |
+| `charts.keda.resources.operator.requests.memory` | Memory request for operator | String | `100Mi` | No |
+| `charts.keda.resources.operator.limits.cpu` | CPU limit for operator | String | `1` | No |
+| `charts.keda.resources.operator.limits.memory` | Memory limit for operator | String | `1000Mi` | No |
 | `charts.keda.metricsServer.enabled` | Enable KEDA metrics API server | Boolean | `true` | No |
 | `charts.keda.metricsServer.replicaCount` | Number of metrics server replicas | Integer | `1` | No |
 | `charts.keda.webhooks.enabled` | Enable KEDA admission webhooks | Boolean | `true` | No |
@@ -47,14 +48,9 @@ KEDA deploys three components:
 
 ## Upgrade
 
-To upgrade KEDA within the pack, update the chart version in `pack.json` and download the new chart:
+To upgrade KEDA within an existing pack deployment, review the new upstream chart release and its compatibility requirements before updating the pack.
 
-```bash
-# Download the new chart version
-helm pull kedacore/keda --version <new-version> --destination charts/
-```
-
-Update `pack.json` with the new version and chart filename. Update the `values.yaml` `pack.content.images` to reflect the new image tags. Ensure the `values.yaml` chart section is synced with the new chart's defaults.
+The chart version and package metadata must be updated consistently. The `values.yaml` configuration and declared images must also correspond to the selected upstream chart release.
 
 > [!CAUTION]
 > Review the [KEDA changelog](https://github.com/kedacore/keda/releases) for breaking changes before upgrading. Pay special attention to CRD changes that may require manual intervention.
@@ -89,6 +85,14 @@ spec:
         desiredReplicas: "3"
 ```
 
+Apply the manifest:
+
+```bash
+kubectl apply -f scaledobject.yaml
+```
+
+Ensure that the target Deployment named `my-app` exists in the same namespace before applying the ScaledObject.
+
 ### Using TriggerAuthentication
 
 For sensitive scaler configurations, use a `TriggerAuthentication` resource:
@@ -104,53 +108,67 @@ spec:
     provider: aws-eks
 ```
 
+Apply the manifest:
+
+```bash
+kubectl apply -f triggerauthentication.yaml
+```
+
+Configure the appropriate pod identity settings and permissions for your environment before using this example.
+
 ### Validating the Installation
 
 #### Health Check
 
 Verify the KEDA components are running and registered correctly:
 
-```powershell
+```bash
 # Check all KEDA pods are running
 kubectl get pods -n keda
 
 # Verify the KEDA CRDs are installed
-kubectl get crd | Select-String keda.sh
+kubectl get crd | grep keda.sh
 
 # Verify the external metrics API is registered
 kubectl get apiservice v1beta1.external.metrics.k8s.io
 ```
 
 Expected results:
-- 3 pods running in the `keda` namespace (operator, metrics server, webhooks)
-- 6 `keda.sh` CRDs installed
-- The `external.metrics.k8s.io` API is `Available=True`
+
+- 3 pods running in the `keda` namespace (operator, metrics server, webhooks).
+- 6 `keda.sh` CRDs installed.
+- The `external.metrics.k8s.io` API is `Available=True`.
 
 #### Scaling Test
 
-Run the following steps to verify autoscaling works correctly:
+Use an existing Deployment in the `keda-test` namespace to verify autoscaling.
+
+1. Create a test namespace:
 
 ```bash
-# 1. Create a test namespace
 kubectl create namespace keda-test
+```
 
-# 2. Apply a test Deployment
-kubectl apply -n keda-test -f echo-server.yaml
+2. Deploy an application into the namespace and ensure its Deployment is running.
 
-# 3. Apply a ScaledObject (creates an HPA automatically)
-kubectl apply -n keda-test -f scaledobject.yaml
+3. Create a ScaledObject targeting the application Deployment. The ScaledObject must reference the correct Deployment name and namespace.
 
-# 4. Verify scaling works
+4. Verify that the scaling resources are created:
+
+```bash
 kubectl get pods -n keda-test
 kubectl get scaledobject -n keda-test
 kubectl get hpa -n keda-test
+```
 
-# 5. Cleanup when finished
+5. Clean up the test namespace when finished:
+
+```bash
 kubectl delete namespace keda-test
 ```
 
 > [!NOTE]
-> The `scaledobject.yaml` in this example uses a `cron` trigger. The pods will scale to the desired replicas during the defined cron window and back to the minimum (0) outside of it.
+> A ScaledObject using a `cron` trigger scales the target workload to the configured desired replica count during the defined cron window and back to the minimum replica count outside that window.
 
 ## References
 
