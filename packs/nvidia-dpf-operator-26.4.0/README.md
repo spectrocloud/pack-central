@@ -46,8 +46,8 @@ field of the `DPFOperatorConfig` CR (`operator.dpu.nvidia.com/v1alpha1`).
 | affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].operator | string | `"Exists"` |  |
 | controllerManager.containerSecurityContext.allowPrivilegeEscalation | bool | `false` |  |
 | controllerManager.containerSecurityContext.capabilities.drop[0] | string | `"ALL"` |  |
-| controllerManager.image.repository | string | `""` |  |
-| controllerManager.image.tag | string | `""` |  |
+| controllerManager.image.repository | string | `"nvcr.io/nvidia/doca/dpf-system"` |  |
+| controllerManager.image.tag | string | `"v26.4.0"` |  |
 | controllerManager.replicas | int | `1` |  |
 | controllerManager.serviceAccount.annotations | object | `{}` |  |
 | enableNodeFeatureRules | bool | `true` |  |

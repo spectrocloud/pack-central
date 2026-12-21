@@ -1,6 +1,12 @@
 #imagePullSecrets:
 #  - dockerio-secret
+cniInstaller:
+  disable: true
 dpuDetector:
+  disable: true
+monitoring:
+  disable: true
+nodeSRIOVDevicePluginController:
   disable: true
 overrides:
   kubernetesAPIServerVIP: "auto"

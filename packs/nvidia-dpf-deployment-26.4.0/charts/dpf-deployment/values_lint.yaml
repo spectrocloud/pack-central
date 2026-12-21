@@ -1,8 +1,8 @@
 bfb:
-  url: "https://content.mellanox.com/BlueField/BFBs/Ubuntu24.04/bf-bundle-3.2.1-34_25.11_ubuntu-24.04_64k_prod.bfb"
+  url: "https://content.mellanox.com/BlueField/BFBs/Ubuntu24.04/bf-bundle-3.4.0-92_26.04_ubuntu-24.04_64k_prod.bfb"
 
 dpuFlavors:
-  - name: hbn-ovnk-v25.10.1
+  - name: hbn-ovnk-v26.4.0
     grub:
       kernelParameters:
         - console=hvc0
@@ -98,14 +98,16 @@ dpuFlavors:
 
 dpuSets:
   - name: passthrough
+    strategy:
+      type: OnDelete
     dpuNodeSelector:
       matchLabels:
         feature.node.kubernetes.io/dpu-enabled: "true"
     dpuTemplate:
       spec:
-        dpuFlavor: passthrough-v25.10.1
+        dpuFlavor: passthrough-v26.4.0
         bfb:
-          name: bf-bundle-v25.10.1
+          name: bf-bundle-v26.4.0
         nodeEffect:
           noEffect: true
 
@@ -265,11 +267,15 @@ dpuServiceConfigurations:
 dpuDeployments:
   - name: ovn-hbn
     dpus:
-      bfb: bf-bundle-v25.10.1
-      flavor: hbn-ovnk-v25.10.1
+      bfb: bf-bundle-v26.4.0
+      flavor: hbn-ovnk-v26.4.0
+      dpuSetStrategy:
+        type: RollingUpdate
+      nodeEffect:
+        drain: true
       dpuSets:
       - nameSuffix: "dpuset1"
-        nodeSelector:
+        dpuNodeSelector:
           matchLabels:
             feature.node.kubernetes.io/dpu-enabled: "true"
         dpuSelector:
@@ -315,9 +321,9 @@ dpuServiceTemplates:
   - name: ovn
     helmChart:
       source:
-        repoURL: oci://ghcr.io/nvidia
+        repoURL: oci://ghcr.io/mellanox/charts
         chart: ovn-kubernetes-chart
-        version: v25.10.1
+        version: v26.4.0
       values:
         commonManifests:
           enabled: true
@@ -329,12 +335,12 @@ dpuServiceTemplates:
     helmChart:
       source:
         repoURL: https://helm.ngc.nvidia.com/nvidia/doca
-        version: 1.0.5
+        version: 3.4.0
         chart: doca-hbn
       values:
         image:
           repository: nvcr.io/nvidia/doca/doca_hbn
-          tag: 3.2.1-doca3.2.1
+          tag: 3.4.0-doca3.4.0
         resources:
           memory: 6Gi
           nvidia.com/bf_sf: 3
@@ -342,7 +348,7 @@ dpuServiceTemplates:
     helmChart:
       source:
         repoURL: https://helm.ngc.nvidia.com/nvidia/doca
-        version: 1.23.4
+        version: 1.25.5
         chart: doca-telemetry
   - name: blueman
     helmChart:

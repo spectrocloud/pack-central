@@ -210,7 +210,7 @@ charts:
     # election lost" crashloop; the tenant control plane never reconciles).
     # Fix validated live on the 26.4 PAN ZT cluster 2026-07-06: single replica,
     # real CPU headroom, relaxed probes.
-    replicas: 1
+    replicaCount: 1
     resources:
       limits:
         cpu: "2"
@@ -289,9 +289,6 @@ charts:
       repository: ghcr.io/nvidia/kamaji
       tag: v1.34.0-25.9.3
       pullPolicy: Always
-    cfssl:
-      image:
-        tag: v1.6.5
 
   # ---------------------------------------------------------------------------
   # dpf-monitoring (umbrella wrapper, all components OFF by default)
