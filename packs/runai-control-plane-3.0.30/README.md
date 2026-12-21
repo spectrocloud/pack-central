@@ -83,9 +83,9 @@ the resolved tarballs live in [`charts/`](charts):
 |------------|---------|------------|-----------|
 | `runai-common-chart` | 1.0.62 | `file://../../runai-common-chart` | always |
 | `postgresql` (bitnami) | 15.5.38 | charts.bitnami.com | `postgresql.enabled` |
-| `keycloakx` (codecentric) | 7.2.0 | codecentric.github.io | `keycloakx.enabled` |
+| `keycloakx` (codecentric) | 7.4.0 | codecentric.github.io | `keycloakx.enabled` |
 | `thanos` (bitnami) | 16.0.7 | charts.bitnami.com | `thanos.enabled` |
-| `runai-telemetry` → alias `telemetryService` | 1.1.6 | configured in `Chart.yaml` | `telemetryService.enabled,supportEntitled` |
+| `runai-telemetry` → alias `telemetryService` | 1.2.59 | configured in `Chart.yaml` | `telemetryService.enabled,supportEntitled` |
 | `nats` (bitnami) | 9.0.28 | charts.bitnami.com | `nats.enabled` |
 | `common` (bitnami) | 2.40.0 | charts.bitnami.com | `common.enabled` |
 | `unleash-edge` → alias `unleashEdge` | 2.7.4 | getunleash.io | `unleashEdge.enabled` |
