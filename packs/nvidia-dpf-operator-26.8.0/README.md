@@ -46,11 +46,11 @@ field of the `DPFOperatorConfig` CR (`operator.dpu.nvidia.com/v1alpha1`).
 | imagePullSecrets | list | `[]` |  |
 | overrides.kubernetesAPIServerVIP | string | `"auto"` | Set to "auto" for CAPI clusters, "{{ .spectro.system.cluster.kubevip }}" for agent/appliance mode |
 | overrides.kubernetesAPIServerPort | int | `6443` | K8S API Server port |
-| provisioningController.bfbPVCName | string | `"bfb-pvc"` | PersistentVolumeClaim name for the BFB |
+| provisioningController.bfbPVCName | string | unset | Optional PersistentVolumeClaim you create for BFB storage; unset uses host storage |
 | provisioningController.dmsTimeout | int | `900` | Maximum time DMS will wait for a BFB flash to complete |
 | kamajiClusterManager.disable | bool | `false` | Toggles creation of the Kamaji cluster |
-| networking.controlPlaneMTU | int | `9000` | Controls MTU size for OOB control plane network |
-| networking.highSpeedMTU | int | `9000` | Controls MTU size for DPU Highspeed network |
+| networking.controlPlaneMTU | int | `1500` | Controls MTU size for OOB control plane network (Zero Trust caps this at 1500) |
+| networking.highSpeedMTU | int | `1500` | Controls MTU size for DPU Highspeed network |
 
 ### dpf-operator
 | **Parameter** | **Type** | **Default Value** | **Description** |
@@ -59,8 +59,8 @@ field of the `DPFOperatorConfig` CR (`operator.dpu.nvidia.com/v1alpha1`).
 | affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].operator | string | `"Exists"` |  |
 | controllerManager.containerSecurityContext.allowPrivilegeEscalation | bool | `false` |  |
 | controllerManager.containerSecurityContext.capabilities.drop[0] | string | `"ALL"` |  |
-| controllerManager.image.repository | string | `""` |  |
-| controllerManager.image.tag | string | `""` |  |
+| controllerManager.image.repository | string | `"nvcr.io/nvidia/doca/dpf-system"` |  |
+| controllerManager.image.tag | string | `"v26.8.0"` |  |
 | controllerManager.replicas | int | `1` |  |
 | controllerManager.serviceAccount.annotations | object | `{}` |  |
 | enableNodeFeatureRules | bool | `true` |  |
