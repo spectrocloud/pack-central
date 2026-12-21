@@ -17,7 +17,7 @@ classes, OpenShift-specific resources, the `RunaiConfig`/`Cluster` custom
 resources, and the scheduler stack pulled in as chart dependencies
 (`kai-resource-management`, `karta`, and the CRDs subchart; `kai-scheduler`
 arrives as a sub-dependency of KRM). The chart is named
-`runai-cluster` (see [`Chart.yaml`](Chart.yaml)) and is owned by the
+`runai-cluster` (see [`Chart.yaml`](charts/runai-cluster/Chart.yaml)) and is owned by the
 **Griffin Team**.
 
 ## Contents
@@ -37,24 +37,24 @@ The chart renders and manages:
 - **Run:AI operator** (`runai-operator`, image `go-operator`) — the controller
   that reconciles `RunaiConfig` and brings up the cluster operands. Its
   Deployment, RBAC, network policy, and ServiceMonitor are in
-  [`templates/`](templates).
+  [`templates/`](charts/runai-cluster/templates).
 - **Install/upgrade jobs** — `crdUpgrader` (runs `runai-crd-upgrader` to apply
   CRDs and wait for `Established`), `helmHooksHandler` (runs the lifecycle
   hooks), and `kartaMigrate` (migrates legacy `ResourceInterface` CRs into Karta
   CRs). These are wired as Helm hook `Job`s under
-  [`templates/hooks/`](templates/hooks).
+  [`templates/hooks/`](charts/runai-cluster/templates/hooks).
 - **Core custom resources** — `RunaiConfig` (`templates/runaiconfig.yaml`), the
   installation `Cluster` (`templates/cluster.yaml`), and the cluster CRD
-  ([`crds/run.ai_clusters.yaml`](crds); the full CRD set is packaged via the
+  ([`crds/run.ai_clusters.yaml`](charts/runai-cluster/crds/run.ai_clusters.yaml); the full CRD set is packaged via the
   `crds` subchart).
 - **Cluster-scoped RBAC** — one ClusterRole per controller under
-  [`templates/clusterroles/`](templates/clusterroles) (agent, cluster-sync,
+  [`templates/clusterroles/`](charts/runai-cluster/templates/clusterroles) (agent, cluster-sync,
   project-controller, advice-restart-controller, …), plus user-auth RBAC.
 - **Scheduling primitives** — Run:AI priority classes
-  ([`templates/priorityclasses/`](templates/priorityclasses)) and KAI
+  ([`templates/priorityclasses/`](charts/runai-cluster/templates/priorityclasses)) and KAI
   scale-adjust resources (`templates/kai-scale-adjust-resources.yaml`).
 - **OpenShift support** — SecurityContextConstraints and admission-webhook
-  resources ([`templates/ocp/`](templates/ocp)), gated by `openShift.mode`.
+  resources ([`templates/ocp/`](charts/runai-cluster/templates/ocp)), gated by `openShift.mode`.
 - **Observability** — ServiceMonitor, Grafana secret, training-operator image-tag
   configmap.
 
@@ -93,7 +93,7 @@ The chart renders and manages:
 
 ## Chart dependencies
 
-Declared in [`Chart.yaml`](Chart.yaml) and vendored as tarballs under `charts/`:
+Declared in [`Chart.yaml`](charts/runai-cluster/Chart.yaml) and vendored as tarballs under `charts/`:
 
 | Dependency | Version | Condition | Source |
 |------------|---------|-----------|--------|
@@ -109,14 +109,14 @@ alongside its `v`-prefixed one (Helm will not match a range against `v0.18.6`).
 Because the resolved version is not recorded anywhere in this repository,
 each GitHub Release carries a `subcharts.yaml` asset naming the versions that
 build actually packaged. See
-[KAI Scheduler dependency](../../kai-scheduler/README.md).
+[KAI Scheduler dependency](charts/runai-cluster/charts/kai-resource-management/charts/kai-scheduler).
 
 ## Building and packaging
 
-This is a Helm chart — there is **no Go binary**. The [`Makefile`](Makefile)
+This is a Helm chart — there is **no Go binary**. The `Makefile`
 includes `../../../build/makefile/runai-cluster.mk` and `index.mk`, but overrides
 the standard targets with chart-packaging recipes. `VERSION` defaults to
-`0.0.0-dev`; `REGISTRY_URL`/`REGISTRY` default to `nvcr.io` / `nvidia/runai`.
+`0.0.0-dev`; `REGISTRY_URL`/`REGISTRY` default to `nvcr.io` / `nvidia/runai-oss`.
 
 | Target | Description |
 |--------|-------------|
@@ -135,7 +135,7 @@ The packaged artifact is `runai-cluster.tgz` (`path_to_artifacts` in
 `local-dev.sh` does **not** run `make build` for the chart. Its `deploy_runai_cluster`
 step deploys the chart directory in place:
 
-- It rewrites `appVersion` in [`Chart.yaml`](Chart.yaml) to the RC image tag
+- It rewrites `appVersion` in [`Chart.yaml`](charts/runai-cluster/Chart.yaml) to the RC image tag
   **`0.0.0-dev`** (`RC_IMAGE_TAG`), then runs `helm upgrade --install
   runai-cluster runai-cluster/cluster/runai-chart` into the RC namespace.
 - Image registries are overridden to the local Kind registry
@@ -166,8 +166,8 @@ To rebuild the RC images and re-deploy the chart locally:
 
 ## Configuration (values)
 
-Full defaults are in [`values.yaml`](values.yaml) and validated by
-[`values.schema.json`](values.schema.json). Top-level sections:
+Full defaults are in [`values.yaml`](charts/runai-cluster/values.yaml) and validated by
+[`values.schema.json`](charts/runai-cluster/values.schema.json). Top-level sections:
 
 | Section | Purpose |
 |---------|---------|
@@ -196,7 +196,7 @@ chart and its defaults have no effect.
 
 The install/upgrade/delete flow runs `helm-hooks-handler` and
 `runai-crd-upgrader` as Helm hook `Job`s (templates under
-[`templates/hooks/`](templates/hooks)):
+[`templates/hooks/`](charts/runai-cluster/templates/hooks)):
 
 - **CRD upgrade** (`crdUpgrader`) — applies and establishes CRDs.
 - **pre-install / post-install** — CP handshake, base resources, CA, pull secrets.
@@ -208,5 +208,5 @@ The install/upgrade/delete flow runs `helm-hooks-handler` and
 - **kartaMigrate pre/post-upgrade** — copy `ResourceInterface` CRs → Karta CRs
   and (post-upgrade) remove the legacy RIs.
 
-See [`helm-hooks-handler`](../helm-hooks-handler) and
-[`runai-crd-upgrader`](../runai-crd-upgrader) for the job binaries these hooks run.
+See `helm-hooks-handler` and
+`runai-crd-upgrader` for the job binaries these hooks run.
