@@ -99,10 +99,21 @@ loki:
 ```
 
 For object storage, set the backend to `s3` and supply the bucket names. `bucketNames` is
-mandatory when `storage.type` is `s3` — the chart fails to render without it:
+mandatory when `storage.type` is `s3` — the chart fails to render without it. Loki builds
+its object client from `loki.schemaConfig.configs[0].object_store`, so also switch that to
+`s3` (the shipped default is `filesystem`):
 
 ```yaml
 loki:
+  schemaConfig:
+    configs:
+      - from: "2024-04-01"
+        store: tsdb
+        object_store: s3
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
   storage:
     type: s3
     bucketNames:
@@ -132,7 +143,7 @@ helm upgrade loki grafana-community/loki \
 #### From 18.x to 21.x
 
 - If you switch to `s3` object storage, `loki.storage.bucketNames` is now mandatory and must be set, or the chart fails to render
-- The vendored Rollout Operator moved from 0.52.0 to 0.54.0
+- The vendored Rollout Operator moved from 0.50.1 to 0.54.0
 - The embedded MinIO subchart is no longer vendored; supply external object storage
 
 #### From 17.x to 18.x

@@ -43,7 +43,7 @@ charts:
         configs:
           - from: "2024-04-01"
             store: tsdb
-            object_store: s3
+            object_store: filesystem
             schema: v13
             index:
               prefix: loki_index_
@@ -51,8 +51,9 @@ charts:
 
       storage:
         # filesystem with a single-replica Monolithic install renders and runs
-        # out of the box. For object storage, set type: s3 and supply
-        # loki.storage.bucketNames (chunks/ruler/admin) in your cluster override.
+        # out of the box. For object storage, set type: s3, supply
+        # loki.storage.bucketNames (chunks/ruler/admin), and also switch
+        # loki.schemaConfig.configs[0].object_store to s3 in your cluster override.
         type: filesystem
         s3:
           endpoint: FIXME
