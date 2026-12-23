@@ -1,0 +1,23 @@
+# Lint example only (zero-trust, DPUDiscovery flow, DPF v30.0.1). Real values come
+# from the pack values.yaml / presets.
+deploymentMode: zero-trust
+dpuDetector:
+  disable: true
+overrides:
+  kubernetesAPIServerVIP: "auto"
+  kubernetesAPIServerPort: 6443
+provisioningController:
+  dmsTimeout: 900
+  installInterface:
+    installViaRedfish:
+      skipDPUNodeDiscovery: false
+      discoveredDPUDeviceBMCFactoryResetPolicy: Never
+kamajiClusterManager:
+  disable: false
+networking:
+  controlPlaneMTU: 1500
+  highSpeedMTU: 1500
+monitoring:
+  openTelemetryCollector:
+    logging:
+      endpoint: "http://192.0.2.10:30050"
