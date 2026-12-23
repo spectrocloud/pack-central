@@ -74,3 +74,4 @@ c9f6f8d1c46e6bcbde37938b891053075174f1bc:packs/nvidia-nvsentinel-v1.19.0/charts/
 4b60aa98584499bb2c374325ca7d2bca65a9e8fb:packs/nvidia-nvsentinel-v1.25.0/charts/nvsentinel/charts/mongodb-store/charts/psmdb-db/values.yaml:generic-api-key:896
 4b60aa98584499bb2c374325ca7d2bca65a9e8fb:packs/nvidia-nvsentinel-v1.25.0/charts/nvsentinel/charts/mongodb-store/charts/psmdb-db/values.yaml:generic-api-key:899
 4b60aa98584499bb2c374325ca7d2bca65a9e8fb:packs/nvidia-nvsentinel-v1.25.0/charts/nvsentinel/values-preflight-kube.yaml:generic-api-key:38
+432aa1d08117203d97e681c0dc48cc78903bcf1b:packs/ovn-kubernetes-1.4.0/charts/ovn-kubernetes/templates/_helpers.tpl:docker-config-json:84
