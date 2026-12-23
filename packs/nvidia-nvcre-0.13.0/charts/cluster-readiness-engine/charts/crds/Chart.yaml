@@ -1,0 +1,5 @@
+apiVersion: v2
+description: NVCRE CustomResourceDefinitions, installed by Helm's crds/ mechanism
+name: crds
+type: application
+version: 0.0.0
