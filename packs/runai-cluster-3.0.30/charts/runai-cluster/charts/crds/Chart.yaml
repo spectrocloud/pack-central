@@ -1,0 +1,4 @@
+apiVersion: v2
+description: A Helm subchart for installing Run:AI CRDs
+name: crds
+version: 0.0.0
