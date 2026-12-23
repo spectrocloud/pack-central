@@ -1,0 +1,28 @@
+{{- if (or (and (typeOf .Values.serviceMonitor.enabled | eq "string") (tpl .Values.serviceMonitor.enabled . | lower | eq "true")) (.Values.serviceMonitor.enabled)) -}}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/part-of: {{ default .Chart.Name | trunc 63 | trimSuffix "-" }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion }}
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+  name: {{ include "runai-telemetry.fullname" . }}
+spec:
+  endpoints:
+  - interval: 30s
+    targetPort: 9090
+    path: /metrics
+    port: metrics
+    relabelings:
+    - action: replace
+      targetLabel: service_name
+      replacement: {{ include "runai-telemetry.name" . }}
+  namespaceSelector:
+    matchNames:
+    - {{ .Release.Namespace }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "runai-telemetry.name" . }}
+{{- end }}
