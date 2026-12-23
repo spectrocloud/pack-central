@@ -78,6 +78,10 @@ fb102ebab3973cc21b510e915e852b999969cd2a:packs/nvidia-dpf-prereqs-26.4.0/charts/
 fb102ebab3973cc21b510e915e852b999969cd2a:packs/nvidia-dpf-prereqs-26.4.0/charts/argo-cd/charts/redis-ha/values.yaml:private-key:926
 fb102ebab3973cc21b510e915e852b999969cd2a:packs/nvidia-dpf-prereqs-26.4.0/charts/argo-cd/values.yaml:private-key:637
 fb102ebab3973cc21b510e915e852b999969cd2a:packs/nvidia-dpf-prereqs-26.4.0/charts/maintenance-operator-chart/values.yaml:private-key:75
+24738f68defe6544d4271cf857422119b2426475:packs/nvidia-dpf-prereqs-26.8.0/charts/argo-cd/charts/redis-ha/README.md:private-key:165
+24738f68defe6544d4271cf857422119b2426475:packs/nvidia-dpf-prereqs-26.8.0/charts/argo-cd/charts/redis-ha/values.yaml:private-key:926
+24738f68defe6544d4271cf857422119b2426475:packs/nvidia-dpf-prereqs-26.8.0/charts/argo-cd/values.yaml:private-key:637
+24738f68defe6544d4271cf857422119b2426475:packs/nvidia-dpf-prereqs-26.8.0/charts/maintenance-operator-chart/values.yaml:private-key:75
 432aa1d08117203d97e681c0dc48cc78903bcf1b:packs/ovn-kubernetes-1.4.0/charts/ovn-kubernetes/templates/_helpers.tpl:docker-config-json:84
 a8e4bc857b7b4440c3e0196d4913a6ae0dee2ce9:packs/nvidia-dpf-prereqs-30.0.1/charts/argo-cd/charts/redis-ha/README.md:private-key:166
 a8e4bc857b7b4440c3e0196d4913a6ae0dee2ce9:packs/nvidia-dpf-prereqs-30.0.1/charts/argo-cd/charts/redis-ha/values.yaml:private-key:960
