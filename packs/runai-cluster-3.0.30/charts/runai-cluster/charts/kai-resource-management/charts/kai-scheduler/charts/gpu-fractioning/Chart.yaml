@@ -1,0 +1,6 @@
+apiVersion: v2
+appVersion: v0.1.9
+description: Kubernetes operator for GPU fractioning via NVIDIA MPS and NRI
+name: gpu-fractioning
+type: application
+version: v0.1.9
