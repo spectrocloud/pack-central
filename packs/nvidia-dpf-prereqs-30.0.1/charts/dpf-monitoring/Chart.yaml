@@ -1,0 +1,27 @@
+apiVersion: v2
+name: dpf-monitoring
+description: Optional DPF observability stack (kube-prometheus-stack, kube-state-metrics, loki, tempo, opentelemetry-collector) as one condition-gated umbrella. Mirrors the DPF v30.0.1 monitoring helmfile (dev/helmfiles/monitoring.yaml) incl. the DPF alert dashboard, PrometheusRules and the OTLP TLS serving certificate its hooks apply. All components disabled by default - enable via the pack's Monitoring preset.
+type: application
+version: 30.0.1
+appVersion: v30.0.1
+dependencies:
+  - name: kube-prometheus-stack
+    version: 88.1.3
+    repository: https://prometheus-community.github.io/helm-charts
+    condition: kube-prometheus-stack.enabled
+  - name: kube-state-metrics
+    version: 8.1.3
+    repository: https://prometheus-community.github.io/helm-charts
+    condition: kube-state-metrics.enabled
+  - name: loki
+    version: 18.7.1
+    repository: https://grafana-community.github.io/helm-charts
+    condition: loki.enabled
+  - name: tempo
+    version: 3.1.0
+    repository: https://grafana-community.github.io/helm-charts
+    condition: tempo.enabled
+  - name: opentelemetry-collector
+    version: 0.166.0
+    repository: https://open-telemetry.github.io/opentelemetry-helm-charts
+    condition: opentelemetry-collector.enabled
