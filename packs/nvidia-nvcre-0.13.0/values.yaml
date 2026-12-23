@@ -6,7 +6,22 @@ pack:
     "nvcre": "pod-security.kubernetes.io/enforce=privileged,pod-security.kubernetes.io/enforce-version=latest"
   content:
     images:
+      # ── NVCRE controller
       - image: ghcr.io/nvidia/cluster-readiness-engine/manager:v0.13.0
+      # ── NVCRE GEMM harness (compute/cutlass-gemm)
+      - image: ghcr.io/nvidia/cluster-readiness-engine/cutlass-gemm:v0.13.0
+      # ── Catalog workload images
+      - image: nvcr.io/nvidia/cloud-native/dcgm:4.5.2-1-ubuntu22.04
+      - image: nvcr.io/nvidia/pytorch:26.01-py3
+      - image: nvcr.io/nvidia/pytorch:25.08-py3
+      - image: nvcr.io/nvidia/pytorch:26.03-py3@sha256:3c90e38f5ec51e51d1c73bd7eb3d83674a254f451147c5cadc4344314258a112
+      - image: nvcr.io/nvidia/pytorch:25.06-py3
+      - image: public.ecr.aws/hpc-cloud/nccl-tests:cuda12.8.1-efa1.43.2-ofiv1.16.3-ncclv2.27.7-1-testsv2.16.9
+      - image: public.ecr.aws/hpc-cloud/nccl-tests:cuda13.0.2-efa1.48.0-ofiv1.19.0-ncclv2.30.4-1-testsv2.18.3
+      - image: public.ecr.aws/hpc-cloud/nccl-tests:cuda13.1.2-efa1.50.0-ofiv1.21.1-ncclv2.31.2-1-testsv2.20.0
+      - image: us-docker.pkg.dev/gce-ai-infra/gpudirect-tcpxo/tcpgpudmarxd-dev:v1.0.21
+      - image: us-docker.pkg.dev/gce-ai-infra/gpudirect-tcpxo/tcpgpudmarxd-dev:v1.0.22
+      - image: us-docker.pkg.dev/gce-ai-infra/gpudirect-tcpxo/tcpgpudmarxd-dev:v1.0.23
 
     charts:
       - repo: oci://ghcr.io/nvidia/cluster-readiness-engine-crds
