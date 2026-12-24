@@ -1,0 +1,15 @@
+{{- range list .Values.namespaces.controller .Values.namespaces.velero }}
+{{- if include "p.ownNs" (list $ .) }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ . }}
+  labels:
+    {{- include "p.labels" $ | nindent 4 }}
+    {{- with $.Values.namespaces.labels }}{{ toYaml . | nindent 4 }}{{ end }}
+  annotations:
+    # PPDM runs here, so removing this pack must not remove it.
+    helm.sh/resource-policy: keep
+{{- end }}
+{{- end }}

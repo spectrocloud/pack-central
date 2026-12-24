@@ -1,0 +1,160 @@
+{{- $n := "ppdm-cluster-prep" }}
+{{- $v := .Values }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $n }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $n }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+data:
+  config.json: |
+    {{- dict "clusterName" $v.clusterName "packVersion" .Chart.Version "packNs" .Release.Namespace "controllerNs" $v.namespaces.controller "veleroNs" $v.namespaces.velero "labels" $v.namespaces.labels "snapshotClassMapping" $v.snapshotClassMapping "endpoints" $v.endpoints "interval" $v.reconciler.intervalSeconds | toPrettyJson | nindent 4 }}
+  reconcile.py: |
+    {{- .Files.Get "files/reconcile.py" | nindent 4 }}
+---
+# The status report. The pod fills it in.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $n }}-status
+  namespace: {{ $.Release.Namespace }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $n }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+rules:
+- apiGroups: [""]
+  resources: [namespaces]
+  resourceNames: [{{ $v.namespaces.controller | quote }}, {{ $v.namespaces.velero | quote }}]
+  verbs: [get, patch]
+- apiGroups: [storage.k8s.io]
+  resources: [storageclasses]
+  verbs: [list]
+- apiGroups: [snapshot.storage.k8s.io]
+  resources: [volumesnapshotclasses]
+  verbs: [list]
+- apiGroups: [apps]
+  resources: [deployments]
+  verbs: [list]
+- apiGroups: [kubevirt.io]
+  resources: [kubevirts]
+  verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $n }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ $n }}}
+subjects: [{kind: ServiceAccount, name: {{ $n }}, namespace: {{ $.Release.Namespace }}}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $n }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+rules:
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [{{ $n }}-status]
+  verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $n }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $n }}}
+subjects: [{kind: ServiceAccount, name: {{ $n }}, namespace: {{ $.Release.Namespace }}}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $n }}
+  namespace: {{ $v.namespaces.controller }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+rules:
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [ppdm-snapshot-class-mapping]
+  verbs: [get, patch]
+- apiGroups: [""]
+  resources: [configmaps]
+  verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $n }}
+  namespace: {{ $v.namespaces.controller }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $n }}}
+subjects: [{kind: ServiceAccount, name: {{ $n }}, namespace: {{ $.Release.Namespace }}}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $n }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{- include "p.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "p.selector" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ list $v.clusterName .Chart.Version $v.namespaces $v.snapshotClassMapping $v.endpoints $v.reconciler.intervalSeconds (.Files.Get "files/reconcile.py") | toJson | sha256sum }}
+    spec:
+      serviceAccountName: {{ $n }}
+      {{- with $v.reconciler.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: reconciler
+        image: "{{ $v.reconciler.image.repository }}:{{ $v.reconciler.image.tag }}"
+        imagePullPolicy: {{ $v.reconciler.image.pullPolicy }}
+        command: [python3, -I, -u, /app/reconcile.py]
+        securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+        readinessProbe:
+          exec: {command: [test, -f, /tmp/ok]}
+          initialDelaySeconds: 3
+          periodSeconds: 10
+        livenessProbe:
+          exec: {command: [python3, -I, /app/reconcile.py, --alive]}
+          initialDelaySeconds: 60
+          periodSeconds: 60
+          timeoutSeconds: 10
+        resources: {{- toYaml $v.reconciler.resources | nindent 10 }}
+        volumeMounts:
+        - {name: app, mountPath: /app, readOnly: true}
+        - {name: tmp, mountPath: /tmp}
+      volumes:
+      - name: app
+        configMap: {name: {{ $n }}}
+      - name: tmp
+        emptyDir: {}
+      {{- with $v.reconciler.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $v.reconciler.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $v.reconciler.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
