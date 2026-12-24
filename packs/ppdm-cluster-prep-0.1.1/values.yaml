@@ -1,0 +1,98 @@
+pack:
+  # The namespace (on the target cluster) to install this chart.
+  namespace: "ppdm-cluster-prep"
+  releaseNameOverride:
+    ppdm-cluster-prep: ppdm-cluster-prep
+  content:
+    images:
+      - image: "docker.io/library/python:3.13-alpine"
+
+charts:
+  ppdm-cluster-prep:
+    # Everything that differs between clusters is a value here. Nothing in this file is a secret.
+    # Leave a list or map empty to switch that feature off.
+
+    # Only used in the status report, so you can tell clusters apart.
+    # In a Palette profile you can set it to the cluster name macro, see the README.
+    clusterName: ""
+
+    namespaces:
+      # PPDM always uses these names, for its controller and its Velero. The chart creates them if they
+      # are missing, leaves existing ones alone apart from the labels below, and never deletes them.
+      # The pack itself runs in pack.namespace. Never set that to one of these: Palette deletes a pack's
+      # namespace, with everything in it, when the pack is removed.
+      controller: powerprotect
+      velero: velero-ppdm
+      create: true
+      # PPDM's pods are refused where the cluster enforces "baseline" or "restricted" pod security.
+      # Applied to both namespaces and kept applied.
+      labels:
+        pod-security.kubernetes.io/enforce: privileged
+
+    # The account you give PPDM as the cluster's credential.
+    discovery:
+      create: true
+      serviceAccountName: ppdm-cluster-prep-discovery
+      annotations: {}
+      token:
+        # Kubernetes fills in this Secret. The token is never in the pack or the profile.
+        create: true
+        # Raise by one to rotate: the old token stops working and a new Secret appears.
+        generation: 1
+
+    rbac:
+      # documented    the privileges Dell lists for the PPDM service account. Because PPDM binds its own
+      #               controller to cluster-admin, this includes the right to make that binding.
+      # cluster-admin binds the account straight to cluster-admin.
+      # custom        only the manifests below. Paste the YAML from your own PPDM server
+      #               (Downloads > Kubernetes > RBAC). Set discovery.create to false if it brings its
+      #               own service account.
+      # none          you manage the permissions yourself.
+      mode: documented
+      # Extra ClusterRole rules for the account, for a newer PPDM release that needs more.
+      extraRules: []
+      # Used when mode is custom. One YAML string, several documents allowed.
+      customManifests: ""
+
+    # StorageClass name: VolumeSnapshotClass name. Only needed where one CSI driver has several
+    # snapshot classes. Merged into PPDM's own ConfigMap. Entries you remove here are removed there,
+    # entries the pack didn't write are kept.
+    snapshotClassMapping: {}
+    #  my-block-class: my-snapshot-class
+
+    # Snapshot classes to create. Leave empty if your storage pack already makes them.
+    volumeSnapshotClasses: []
+    #  - name: my-snapshot-class
+    #    driver: csi.example.com
+    #    deletionPolicy: Delete
+    #    default: true
+    #    parameters: {}
+
+    # Registry login for PPDM's images, created in both namespaces. Set k8s.image.pullsecrets in PPDM
+    # to the same name. Fill dockerConfigJson from a masked profile variable, never in plain text.
+    imagePullSecret:
+      name: ppdm-registry
+      dockerConfigJson: ""
+
+    # host:port pairs the cluster must reach, for example the PPDM server and the Data Domain.
+    # Each is tried from inside the cluster and shown in the status report.
+    endpoints: []
+    #  - ppdm.example.com:8443
+
+    # One small pod that keeps the settings above applied and writes the status report.
+    reconciler:
+      intervalSeconds: 300
+      image:
+        repository: docker.io/library/python
+        tag: 3.13-alpine
+        pullPolicy: IfNotPresent
+      imagePullSecrets: []
+      resources:
+        requests: {cpu: 10m, memory: 40Mi}
+        limits: {memory: 128Mi}
+      nodeSelector: {}
+      tolerations: []
+      affinity: {}
+
+    # Anything else this cluster needs, as full Kubernetes objects.
+    extraManifests: []

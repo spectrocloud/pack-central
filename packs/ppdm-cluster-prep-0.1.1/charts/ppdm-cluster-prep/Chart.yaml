@@ -1,0 +1,14 @@
+annotations:
+  palette.pack/display-name: PowerProtect Data Manager cluster prep (unofficial)
+  palette.pack/images: docker.io/library/python:3.13-alpine
+  palette.pack/namespace: ppdm-cluster-prep
+  palette.pack/zot-only: "true"
+apiVersion: v2
+appVersion: 0.1.1
+description: Unofficial. Prepares a Kubernetes cluster so an existing Dell PowerProtect
+  Data Manager (PPDM) server can protect it. PPDM still installs its own controller
+  and Velero.
+kubeVersion: '>=1.25.0-0'
+name: ppdm-cluster-prep
+type: application
+version: 0.1.1

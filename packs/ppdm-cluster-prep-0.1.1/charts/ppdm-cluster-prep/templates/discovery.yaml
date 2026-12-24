@@ -1,0 +1,109 @@
+{{- if .Values.discovery.create }}
+{{- $sa := .Values.discovery.serviceAccountName }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $sa }}
+  namespace: {{ $.Values.namespaces.controller }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+  {{- with .Values.discovery.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+automountServiceAccountToken: false
+{{- if .Values.discovery.token.create }}
+---
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/service-account-token
+metadata:
+  name: {{ $sa }}-token-{{ .Values.discovery.token.generation }}
+  namespace: {{ $.Values.namespaces.controller }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+  annotations:
+    kubernetes.io/service-account.name: {{ $sa }}
+{{- end }}
+{{- if eq .Values.rbac.mode "cluster-admin" }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $sa }}-cluster-admin
+  labels: {{- include "p.labels" . | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin}
+subjects: [{kind: ServiceAccount, name: {{ $sa }}, namespace: {{ $.Values.namespaces.controller }}}]
+{{- else if eq .Values.rbac.mode "documented" }}
+---
+# Written for this pack from the privileges listed in Dell's PPDM Kubernetes User Guide. It is not Dell's file.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $sa }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+rules:
+- apiGroups: [apiextensions.k8s.io]
+  resources: [customresourcedefinitions]
+  verbs: [get, list, create, update, patch, delete]
+- apiGroups: [rbac.authorization.k8s.io]
+  resources: [clusterrolebindings]
+  verbs: [get, create, update]
+# PPDM binds its controller to cluster-admin. Kubernetes only lets an account do that with "bind".
+- apiGroups: [rbac.authorization.k8s.io]
+  resources: [clusterroles]
+  resourceNames: [cluster-admin]
+  verbs: [bind]
+- apiGroups: [""]
+  resources: [namespaces]
+  verbs: [create]
+- apiGroups: [""]
+  resources: [namespaces]
+  resourceNames: [{{ .Values.namespaces.controller | quote }}]
+  verbs: [update]
+- apiGroups: [""]
+  resources: [namespaces, persistentvolumes, persistentvolumeclaims, pods]
+  verbs: [get, list, watch]
+- apiGroups: [storage.k8s.io]
+  resources: [storageclasses]
+  verbs: [get, list, watch]
+- apiGroups: [apps]
+  resources: [deployments]
+  verbs: [get, list, watch]
+- apiGroups: [powerprotect.dell.com]
+  resources: ["*"]
+  verbs: ["*"]
+{{- with .Values.rbac.extraRules }}
+{{ toYaml . }}
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $sa }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ $sa }}}
+subjects: [{kind: ServiceAccount, name: {{ $sa }}, namespace: {{ $.Values.namespaces.controller }}}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $sa }}
+  namespace: {{ $.Values.namespaces.controller }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+rules:
+- apiGroups: ["*"]
+  resources: ["*"]
+  verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $sa }}
+  namespace: {{ $.Values.namespaces.controller }}
+  labels: {{- include "p.labels" . | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $sa }}}
+subjects: [{kind: ServiceAccount, name: {{ $sa }}, namespace: {{ $.Values.namespaces.controller }}}]
+{{- end }}
+{{- end }}
+{{- if eq .Values.rbac.mode "custom" }}
+---
+{{ .Values.rbac.customManifests }}
+{{- end }}

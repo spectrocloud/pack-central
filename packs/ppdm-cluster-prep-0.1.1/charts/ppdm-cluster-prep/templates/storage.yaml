@@ -1,0 +1,34 @@
+{{- range .Values.volumeSnapshotClasses }}
+---
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshotClass
+metadata:
+  name: {{ required "volumeSnapshotClasses needs a name" .name }}
+  labels: {{- include "p.labels" $ | nindent 4 }}
+  {{- if .default }}
+  annotations: {snapshot.storage.kubernetes.io/is-default-class: "true"}
+  {{- end }}
+driver: {{ required "volumeSnapshotClasses needs a driver" .driver }}
+deletionPolicy: {{ .deletionPolicy | default "Delete" }}
+{{- with .parameters }}
+parameters: {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+{{- if .Values.imagePullSecret.dockerConfigJson }}
+{{- range list .Values.namespaces.controller .Values.namespaces.velero }}
+---
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/dockerconfigjson
+metadata:
+  name: {{ $.Values.imagePullSecret.name }}
+  namespace: {{ . }}
+  labels: {{- include "p.labels" $ | nindent 4 }}
+data:
+  .dockerconfigjson: {{ $.Values.imagePullSecret.dockerConfigJson | b64enc }}
+{{- end }}
+{{- end }}
+{{- range .Values.extraManifests }}
+---
+{{ toYaml . }}
+{{- end }}

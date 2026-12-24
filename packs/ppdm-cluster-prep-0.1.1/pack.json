@@ -1,0 +1,17 @@
+{
+  "name": "ppdm-cluster-prep",
+  "displayName": "PowerProtect Data Manager cluster prep (unofficial)",
+  "version": "0.1.1",
+  "layer": "addon",
+  "addonType": "system app",
+  "cloudTypes": [
+    "all"
+  ],
+  "charts": [
+    "charts/ppdm-cluster-prep-0.1.1.tgz"
+  ],
+  "annotations": {
+    "source": "community",
+    "contributor": "nctiggy"
+  }
+}

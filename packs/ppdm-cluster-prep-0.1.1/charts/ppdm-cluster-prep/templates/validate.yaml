@@ -1,0 +1,9 @@
+{{- if not (has .Values.rbac.mode (list "documented" "cluster-admin" "custom" "none")) }}
+{{- fail (printf "rbac.mode must be documented, cluster-admin, custom or none, not %q" .Values.rbac.mode) }}
+{{- end }}
+{{- if and (eq .Values.rbac.mode "custom") (not .Values.rbac.customManifests) }}
+{{- fail "rbac.mode is custom, so rbac.customManifests needs the YAML" }}
+{{- end }}
+{{- if has .Release.Namespace (list .Values.namespaces.controller .Values.namespaces.velero) }}
+{{- fail (printf "the pack can't run in %s: PPDM uses it, and Palette deletes a pack's namespace when the pack is removed. Set pack.namespace to ppdm-cluster-prep" .Release.Namespace) }}
+{{- end }}
