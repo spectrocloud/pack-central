@@ -1,0 +1,41 @@
+apiVersion: v2
+appVersion: 3.0.30
+dependencies:
+- name: runai-common-chart
+  repository: file://../../runai-common-chart
+  version: 1.0.62
+- condition: postgresql.enabled
+  name: postgresql
+  repository: https://charts.bitnami.com/bitnami
+  version: 15.5.38
+- condition: keycloakx.enabled
+  name: keycloakx
+  repository: https://codecentric.github.io/helm-charts
+  version: 7.4.0
+- condition: thanos.enabled
+  name: thanos
+  repository: https://charts.bitnami.com/bitnami
+  version: 16.0.7
+- alias: telemetryService
+  condition: telemetryService.enabled,supportEntitled
+  name: runai-telemetry
+  repository: https://helm.ngc.nvidia.com/nvidia/runai
+  version: 1.2.59
+- condition: nats.enabled
+  name: nats
+  repository: https://charts.bitnami.com/bitnami
+  version: 9.0.28
+- condition: common.enabled
+  name: common
+  repository: https://charts.bitnami.com/bitnami
+  version: 2.40.0
+- alias: unleashEdge
+  condition: unleashEdge.enabled
+  name: unleash-edge
+  repository: https://docs.getunleash.io/helm-charts
+  version: 2.7.4
+description: Run:ai Control Plane
+kubeVersion: '>=1.29.0-0'
+name: control-plane
+type: application
+version: 3.0.30

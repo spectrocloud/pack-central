@@ -1,0 +1,16 @@
+# BFB - the BlueField bitstream to flash onto the DPU. Required for BOTH ZT and HT.
+# The bitstream is selected by the spec (.Values.bfb), e.g. for 30.0.1:
+#   url: https://content.mellanox.com/BlueField/BFBs/Ubuntu24.04/bf-bundle-3.6.1-20_26.11_ubuntu-24.04_64k_prod.bfb
+# Since 26.8: optional spec.fileName and spec.versions {bsp,doca,uefi,atf} (all four
+# or none; once set they cannot be removed).
+# Object name follows NVIDIA's reference (bf-bundle-$TAG). DPUSets/DPUDeployments
+# reference it by name, so anything created outside this chart (DPU Manager) must
+# use the same name; override with .Values.bfbName only when that is easier.
+{{- if .Values.bfb }}
+apiVersion: provisioning.dpu.nvidia.com/v1alpha1
+kind: BFB
+metadata:
+  name: {{ .Values.bfbName | default "bf-bundle-v30.0.1" }}
+  namespace: dpf-operator-system
+spec: {{ .Values.bfb | toYaml | nindent 2 }}
+{{- end }}

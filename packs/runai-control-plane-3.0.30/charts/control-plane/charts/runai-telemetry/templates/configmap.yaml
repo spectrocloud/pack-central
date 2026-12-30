@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "runai-telemetry.fullname" . }}
+  labels:
+    {{- include "runai-telemetry.labels" . | nindent 4 }}
+data:
+  SERVICE_PORT: {{ .Values.service.port | quote }}
+
+  DB_HOST: {{ tpl (.Values.database.host | toString) $ | quote }}
+  DB_PORT: {{ tpl (.Values.database.port | toString) $ | quote }}
+  DB_NAME: {{ tpl (.Values.database.name | toString) $ | quote }}
+  DB_SCHEMA: {{ tpl (.Values.database.schema | toString) $ | quote }}
+  DB_SSL_MODE: {{ tpl (.Values.database.sslMode | toString) $ | quote }}
+  MIGRATION_FILES: {{ .Values.database.migrationFiles | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | default "info" | quote }}
+  MULTI_TENANCY_ENABLED: {{ dig "multiTenancy" "enabled" .Values.config.multiTenancyEnabled .Values.global | quote }}
+  {{- if .Values.config.customerName }}
+  CUSTOMER_NAME: {{ .Values.config.customerName | quote }}
+  {{- end }}
+  {{- if .Values.config.telemetryEndpoint }}
+  NV_TELEMETRY_CLIENT_ENDPOINT: {{ .Values.config.telemetryEndpoint | quote }}
+  {{- end }}
+  {{- if .Values.config.telemetryClientId }}
+  NV_TELEMETRY_CLIENT_ID: {{ .Values.config.telemetryClientId | quote }}
+  {{- end }}
+  {{- if .Values.config.telemetryAuthEndpoint }}
+  NV_TELEMETRY_AUTH_CLIENT_ENDPOINT: {{ .Values.config.telemetryAuthEndpoint | quote }}
+  {{- end }}
+  {{- if .Values.config.telemetryAuthClientId }}
+  NV_TELEMETRY_AUTH_CLIENT_ID: {{ .Values.config.telemetryAuthClientId | quote }}
+  {{- end }}
+  {{- if .Values.config.telemetrySchemaVer }}
+  NV_TELEMETRY_EVENT_SCHEMA_VER: {{ .Values.config.telemetrySchemaVer | quote }}
+  {{- end }}
+  INSTALLATION_TYPE: {{ .Values.global.installationType | default .Values.config.installationType | quote }}
+  IGNORE_POLICY: {{ .Values.config.ignorePolicy | quote }}
+  ENABLE_BASIC_DIAGNOSTICS: {{ .Values.config.enableBasicDiagnostics | quote }}
+  METRICS_EXPORT_INTERVAL_SECONDS: {{ .Values.config.metricsExportIntervalSeconds | quote }}
+  EXPORT_TYPES: {{ .Values.config.exportTypes | quote }}
+  CENTRAL_METRIC_STORE_URL: {{ .Values.config.centralMetricStoreUrl | quote }}
+  SCRAPE_URLS: {{ if .Values.config.scrapeUrls }}{{ join "," .Values.config.scrapeUrls | quote }}{{ else }}{{ printf "%s:%s" (include "runai-telemetry.fullname" .) (.Values.service.port | toString) | quote }}{{ end }}
+  CLOUD_REGISTER_URL: {{ .Values.config.cloudRegisterUrl | quote }}
+  POLICY_SERVICE_URL: {{ .Values.config.policyServiceUrl | quote }}
+  CLUSTER_SERVICE_URL: {{ .Values.config.clusterServiceUrl | quote }}
+  METRICS_SERVICE_URL: {{ .Values.config.metricsServiceUrl | quote }}
+  WORKLOADS_SERVICE_URL: {{ .Values.config.workloadsServiceUrl | quote }}
+  BFF_SERVICE_URL: {{ .Values.config.bffServiceUrl | quote }}
+  TENANTS_MANAGER_URL: {{ .Values.config.tenantsManagerUrl  | quote }}
+  ORG_UNIT_SERVICE_URL: {{ .Values.config.orgUnitServiceUrl | quote }}
+  CLIENTS_MAX_RETRIES: {{ .Values.config.clientsMaxRetries | quote }}
+  CLIENTS_RETRY_BACKOFF: {{ .Values.config.clientsRetryBackoffSeconds | quote }}

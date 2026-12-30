@@ -1,0 +1,15 @@
+apiVersion: v2
+appVersion: v19.6.1
+description: A Helm chart for deploying Unleash Edge to kubernetes
+icon: https://docs.getunleash.io/img/logo.svg
+maintainers:
+- name: chriswk
+- name: sighphyre
+- name: nunogois
+- name: gastonfournier
+name: unleash-edge
+sources:
+- https://github.com/Unleash/unleash-edge
+- https://github.com/Unleash/helm-charts
+type: application
+version: 2.7.4

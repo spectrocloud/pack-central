@@ -1,0 +1,46 @@
+{{- /*
+DPF 30.0.1: serving certificate for the management OpenTelemetry Collector's TLS
+OTLP receivers (otlp/tls on 4319 grpc / 4320 http, NodePorts 30052 / 30051), which
+DPU clusters use when DPFOperatorConfig spec.monitoring.openTelemetryCollector.
+logging.caSecretRef is set. Upstream creates it with the helmfile hook
+dev/helmfiles/hooks/apply-otel-certificates.sh because the node InternalIPs used
+as IP SANs are only known at deploy time; a Helm lookup of the Nodes gives the
+same list when the chart is installed (an offline `helm template` renders the
+DNS names only). otelServerCertificate.extraIPs adds addresses the DPUs dial that
+are not node InternalIPs, e.g. the cluster VIP (empty entries are skipped). cert-manager must be installed (it is a DPF prerequisite).
+*/}}
+{{- if (index .Values "opentelemetry-collector" "enabled") }}
+{{- $ips := list }}
+{{- range $node := (lookup "v1" "Node" "" "").items }}
+{{- range $addr := $node.status.addresses }}
+{{- if eq $addr.type "InternalIP" }}{{ $ips = append $ips $addr.address }}{{ end }}
+{{- end }}
+{{- end }}
+{{- range $ip := .Values.otelServerCertificate.extraIPs }}{{ if $ip }}{{ $ips = append $ips (toString $ip) }}{{ end }}{{ end }}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: otel-gateway-selfsigned-issuer
+  namespace: {{ .Release.Namespace }}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: otel-gateway-server-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  dnsNames:
+    - opentelemetry-collector
+    - opentelemetry-collector.{{ .Release.Namespace }}
+    - opentelemetry-collector.{{ .Release.Namespace }}.svc
+    - opentelemetry-collector.{{ .Release.Namespace }}.svc.cluster.local
+  {{- with ($ips | uniq | sortAlpha) }}
+  ipAddresses: {{ toYaml . | nindent 4 }}
+  {{- end }}
+  issuerRef:
+    kind: Issuer
+    name: otel-gateway-selfsigned-issuer
+  secretName: otel-gateway-server-tls
+{{- end }}

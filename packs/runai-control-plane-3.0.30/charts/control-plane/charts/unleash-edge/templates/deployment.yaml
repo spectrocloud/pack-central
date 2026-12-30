@@ -1,0 +1,139 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "unleash-edge.fullname" . }}
+  {{- with .Values.deploymentAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "unleash-edge.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "unleash-edge.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "unleash-edge.selectorLabels" . | nindent 8 }}
+        {{-  range $key, $value := .Values.podLabels }}
+        {{ $key }}: {{ $value | quote }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "unleash-edge.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ include "unleash-edge.name" . }}
+          args: ["edge"]
+          env:
+            - name: UPSTREAM_URL
+              value: "{{ .Values.edge.upstreamUrl }}"
+           {{- if .Values.edge.logLevel }}
+            - name: RUST_LOG
+              value: "{{ .Values.edge.logLevel }}"
+           {{- end }}
+           {{- if .Values.existingSecrets }}
+             {{- toYaml .Values.existingSecrets | nindent 12 }}
+           {{- end }}
+           {{- if .Values.edge.logFormat }}
+            - name: LOG_FORMAT
+              value: "{{ .Values.edge.logFormat }}"
+           {{- end }}
+           {{- if .Values.env }}
+            {{- toYaml .Values.env | nindent 12 }}
+           {{- end }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 3063
+              protocol: TCP
+          {{- with .Values.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.livenessProbe }}
+          livenessProbe:
+          {{- if .enabled | default false }}
+            httpGet:
+              path: {{ .path | default "/internal-backstage/health" }}
+              port: http
+            initialDelaySeconds: {{ .initialDelaySeconds | default 30 }}
+            timeoutSeconds: {{ .timeoutSeconds | default 10 }}
+          {{- else }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- end }}
+          {{- with .Values.readinessProbe }}
+          readinessProbe:
+          {{- if .enabled | default false }}
+            httpGet:
+              path: {{ .path | default "/internal-backstage/health" }}
+              port: http
+            initialDelaySeconds: {{ .initialDelaySeconds | default 30 }}
+            timeoutSeconds: {{ .timeoutSeconds | default 10 }}
+            successThreshold: {{ .successThreshold | default 5 }}
+            periodSeconds: {{ .periodSeconds | default 10 }}
+          {{- else }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- end }}
+          {{ with .Values.volumeMounts }}
+          volumeMounts:
+          {{- range . }}
+          - {{ toYaml . | nindent 12 | trim }}
+          {{- end }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      {{- if .Values.priorityClassName }}
+      priorityClassName: {{ .Values.priorityClassName }}
+      {{- end }}
+      {{ with .Values.volumes }}
+      volumes:
+      {{- range . }}
+      - {{ toYaml . | nindent 8 | trim }}
+      {{- end }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints: 
+      {{- range . }}
+      - {{ toYaml . | nindent 8 | trim }}
+        labelSelector:
+          matchLabels:
+            {{- include "unleash-edge.selectorLabels" $ | nindent 12 }}
+        matchLabelKeys:
+          - pod-template-hash
+      {{- end }}
+      {{- end }}
+      {{- with .Values.hostAliases }}
+      hostAliases:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
