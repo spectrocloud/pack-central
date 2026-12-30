@@ -1,0 +1,10 @@
+annotations:
+  commit: a3500f690066ef9a4ff5b38c1440312f7d0673cb
+  created: "2026-12-14T16:43:19+00:00"
+  dpfVersion: v30.0.1
+apiVersion: v2
+appVersion: v30.0.1
+description: DPF Operator manages the lifecycle of a DOCA Platform Framework system.
+name: dpf-operator
+type: application
+version: v30.0.1

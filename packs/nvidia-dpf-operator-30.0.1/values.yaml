@@ -1,0 +1,208 @@
+# spectrocloud.com/enabled-presets: Deployment Mode:host-trusted,DPU Cluster Monitoring:dpu-monitoring-default
+pack:
+  releaseNameOverride:
+      dpf-operator: dpf-operator
+      dpf-operator-config: dpf-operator-config
+  namespace: dpf-operator-system
+  namespaceLabels:
+    "dpf-operator-system": "pod-security.kubernetes.io/enforce=privileged,pod-security.kubernetes.io/enforce-version=latest"
+  content:
+    images:
+      # Host-scope images of the DPF v30.0.1 air-gap BOM (dpf-operator chart
+      # airgap/airgapped.yaml, scope host): the operator chart itself plus what the
+      # operator deploys on the MANAGEMENT cluster at runtime. First-party images
+      # take the chart's registry and tag (nvcr.io/nvidia/doca, v30.0.1).
+      - image: nvcr.io/nvidia/doca/dpf-system:v30.0.1
+      - image: ghcr.io/ahrtr/etcd-defrag:v0.22.0@sha256:a7424de0a437f54d7565e96f8a50913e0ace05398bb5c10a77d5af5fc9bf9301
+      - image: nvcr.io/nvidia/doca/bfb-registry:v30.0.1
+      - image: nvcr.io/nvidia/doca/dpf-keepalived:v30.0.1
+      - image: docker.io/library/alpine:3.20.3@sha256:1e42bbe2508154c9126d48c2b8a75420c3544343bf86fd041fb7527e017a4b4a
+      - image: docker.io/library/busybox:1.36
+      - image: ghcr.io/mellanox/nvidia-k8s-ipam:v0.4.0@sha256:4b984dd345754e28ff964a209d76bff71ed31bb392b25aa5ddccf3925ac4e2ce
+      - image: registry.k8s.io/coredns/coredns:v1.12.1
+      - image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.19.1@sha256:85108987d044b18a098126732f98602df408888c0f7d456241f5abefb9744bc1
+      # kamaji tenant control plane of the DPU cluster (30.0.1 default version v1.36.5)
+      - image: registry.k8s.io/kube-apiserver:v1.36.5
+      - image: registry.k8s.io/kube-controller-manager:v1.36.5
+      - image: registry.k8s.io/kube-scheduler:v1.36.5
+      # Host Trusted only (host workers): DMS host agent + DPF SR-IOV device plugin
+      - image: nvcr.io/nvidia/doca/hostdriver:v30.0.1
+      - image: nvcr.io/nvidia/mellanox/sriov-network-device-plugin:network-operator-v26.1.0
+      # ----------------------------------------------------------------------
+      # DPU-scope images of the same BOM (arm64, pulled by the DPUs through
+      # their registry mirror). Uncomment for airgapped installs so the content
+      # bundle mirrors them. DPF also pulls the dpu-networking v30.0.1 chart at
+      # runtime via Argo CD from helm.ngc.nvidia.com/nvidia/doca (airgap: mirror
+      # that chart too). dpf-system and nvidia-k8s-ipam above also run on DPUs.
+      # pause: set DPUFlavor spec.containerdConfig.sandboxImage to its mirror
+      # copy. kube-proxy/coredns: Kamaji pulls them as <addonsRepository>/<name>
+      # (DPFOperatorConfig kamajiClusterManager.dpuClusterImages.addonsRepository).
+      # ----------------------------------------------------------------------
+      #- image: nvcr.io/nvidia/doca/dpf-cni-installer:v30.0.1
+      #- image: docker.io/otel/opentelemetry-collector-contrib:0.157.0@sha256:f2f01157055a9b2aab9df7118e1f1c9abf345e99b23bc7a2bc791db374a7d0f6
+      #- image: ghcr.io/flannel-io/flannel:v0.27.2@sha256:782c111d55e850e8038cdaf35454987e6c170ae9b54d5b12895b02d45c908caf
+      #- image: ghcr.io/flannel-io/flannel-cni-plugin:v1.7.1-flannel1@sha256:cb3176a2c9eae5fa0acd7f45397e706eacb4577dac33cad89f93b775ff5611df
+      #- image: ghcr.io/k8snetworkplumbingwg/multus-cni:v3.9.3@sha256:c173235642a10055db53bc43898fc1058cc6b97178fc3472ce4dafdd6d940d0b
+      #- image: ghcr.io/k8snetworkplumbingwg/sriov-network-device-plugin:v3.11.0@sha256:7c5901727d4500f103f038c178b41dc6450afa6f324306c1973495c9a7c4f5a5
+      #- image: ghcr.io/spiffe/spiffe-csi-driver:0.2.7@sha256:9dfe4f0caff096164fd921aa7f15319804df2fc0325f1d90bc793ef3256ab1cd
+      #- image: quay.io/kata-containers/kata-deploy:3.32.0@sha256:47c4cf29c9e8cf9bb7debab58761b672e1d4c93ee5e92db7b442ee00e7d561cc
+      #- image: registry.k8s.io/coredns/coredns:v1.14.2
+      #- image: registry.k8s.io/kube-proxy:v1.36.5
+      #- image: registry.k8s.io/node-problem-detector/node-problem-detector:v1.36.0@sha256:b4db5a168c5f6192c3fb3d650920d192d83776598fcdfcc092d16ca8dc9213ff
+      #- image: registry.k8s.io/pause:3.9
+      #- image: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.9.4@sha256:ab6c4603d8da43d9f33361a5716552080e3f72badfad099d76fcf4b59e547d80
+      # SNAP storage DPUServices only (dpf-storage chart):
+      #- image: nvcr.io/nvidia/doca/storage-system:v30.0.1
+      #- image: nvcr.io/nvidia/doca/storage-host:v30.0.1
+      #- image: nvcr.io/nvidia/doca/doca_vfs:1.8.0-doca3.5.0
+      #- image: registry.k8s.io/sig-storage/csi-attacher:v4.11.0
+      #- image: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.16.0
+      #- image: registry.k8s.io/sig-storage/csi-provisioner:v5.3.0
+      #- image: registry.k8s.io/sig-storage/livenessprobe:v2.18.0
+
+charts:
+  # ---------------------------------------------------------------------------
+  # dpf-operator-config  (Spectro wrapper 1.4.0 -> DPFOperatorConfig CR, v1alpha1)
+  # Every key here maps 1:1 to a DPFOperatorConfig.spec field in DPF v30.0.1.
+  #
+  # Pick the deployment mode with the "Deployment Mode" preset group:
+  #   Host Trusted         - host is a cluster worker, BFB via host rshim (default below)
+  #   Zero Trust           - BMC/Redfish install, DPUDiscovery crawler creates DPUNodes
+  #                          (NVIDIA zero-trust passthrough reference)
+  #   Zero Trust - Hostless - BMC/Redfish install, no host node, hand-declared DPUDevices
+  #                          labelled provisioning.dpu.nvidia.com/hostless=true
+  # deploymentMode is REQUIRED and IMMUTABLE (since 26.8): once the CR exists the mode
+  # cannot change without deleting the CR and reprovisioning every DPU.
+  # ---------------------------------------------------------------------------
+  dpf-operator-config:
+    deploymentMode: host-trusted
+    # Host Trusted keeps the DPU detector (host rshim/DMS path). The Zero Trust
+    # presets set disable: true.
+    dpuDetector:
+      disable: false
+    #imagePullSecrets:
+    #  - dockerio-secret
+    overrides:
+      # "auto" looks up the API server VIP from the kube-public/cluster-info
+      # ConfigMap (kubeadm/CAPI clusters). RKE2 edge clusters have NO cluster-info
+      # ConfigMap (verified 2026-11-01), so "auto" renders empty there and DPF
+      # (zero-trust requires this field) stalls: on Palette agent/appliance (edge)
+      # mode use "{{ .spectro.system.cluster.kubevip }}".
+      kubernetesAPIServerVIP: "auto"
+      kubernetesAPIServerPort: 6443
+    provisioningController:
+      dmsTimeout: 900
+      # Zero Trust only (set by the Zero Trust presets): installInterface.installViaRedfish.
+      # CEL (26.8+): zero-trust REQUIRES installViaRedfish, host-trusted FORBIDS it.
+      # bfbPVCName (optional): a PVC YOU create for BFB storage; unset = host
+      # storage, as in NVIDIA's references.
+      #bfbPVCName: "bfb-pvc"
+    kamajiClusterManager:
+      disable: false
+    # Host Trusted (NVIDIA hbn-ovnk reference): DPF's SR-IOV device plugin for host VFs.
+    nodeSRIOVDevicePluginController:
+      disable: false
+    networking:
+      # CRD defaults, kept by NVIDIA's references. Zero Trust caps controlPlaneMTU
+      # at 1500 (CEL since 26.8: DPU OOB is 1 GbE, no jumbo).
+      controlPlaneMTU: 1500
+      highSpeedMTU: 1500
+    # DPU-cluster monitoring and DPF tracing: see the "DPU Cluster Monitoring"
+    # preset group. Empty = DPF default (kube-state-metrics + node-problem-detector,
+    # no OTEL, no tracing).
+    monitoring: {}
+    # Optional DPFOperatorConfig.spec fields (set only if needed):
+    #coreDNS: {}        # DPU-cluster CoreDNS on the host cluster; enabled by default
+    #security: {}       # kata, spiffe (zero-trust only), vaultKMS, privilegedPodEnforcement
+    #                   # (default true); NEW in 30.0: certManagement (cert-manager trust
+    #                   # bundle for DPU clusters, name immutable once set)
+    # NEW in 30.0 under provisioningController (CEL: nodeJoinTokenTTL > 0):
+    #   disableTracing, dpuMaxConcurrentReconciles, dpuDeviceMaxConcurrentReconciles,
+    #   nodeJoinTokenTTL
+    # Optional on single-node clusters: 26.8 raised these replica defaults to 2
+    # (preferred anti-affinity, so one node still schedules both):
+    #dpuServiceController: {replicas: 1}
+    #serviceSetController: {replicas: 1}
+    #staticClusterManager: {replicas: 1}
+    #nvipam: {replicas: 1}
+    #nodeSRIOVDevicePluginController: {disable: false, replicas: 1}
+
+  # ---------------------------------------------------------------------------
+  # dpf-operator  (upstream NVIDIA chart, v30.0.1)
+  # ---------------------------------------------------------------------------
+  dpf-operator:
+    controllerManager:
+      containerSecurityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+      image:
+        repository: "nvcr.io/nvidia/doca/dpf-system"
+        tag: "v30.0.1"
+      replicas: 1
+      # Only ConfigPortsOverHighSpeed (alpha, OVN-K only) is settable here; see
+      # the chart values.yaml.
+      featureGates: {}
+      serviceAccount:
+        annotations: {}
+    imagePullSecrets: []
+    # node-role.kubernetes.io/master term of the chart default dropped: the label
+    # is gone since Kubernetes 1.24 (DPF 30.0 needs >= 1.33).
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: "node-role.kubernetes.io/control-plane"
+                  operator: Exists
+    tolerations:
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+    ## NEW in the 30.0 chart: the PKI DPF's certificates chain up to. Empty = the
+    ## chart creates a self-signed root (Issuer dpf-global-bootstrapper ->
+    ## Certificate dpf-global-root-ca -> Issuer dpf-global-root-issuer) and one
+    ## intermediate CA per purpose (dpf-webhook-intermediate-ca / dpf-webhook-issuer).
+    ## Set issuerRef (name required; kind Issuer|ClusterIssuer, group
+    ## cert-manager.io) to chain DPF to a CA you own; it must allow signing CA
+    ## certificates. These are cert-manager objects in the chart itself, so
+    ## cert-manager (CRDs + webhook) must be running before this pack installs.
+    certificateAuthority:
+      issuerRef: {}
+    ## ValidatingAdmissionPolicies that WARN (never block)
+    ## when deprecated CR fields are set. Needs admissionregistration.k8s.io/v1
+    ## ValidatingAdmissionPolicy (K8s >= 1.30; DPF 30.0 needs >= 1.33 anyway).
+    deprecationWarnings:
+      enabled: true
+    ## enableNodeFeatureRules decides whether additional NodeFeatureRules for DPF will be created.
+    ## Note: NFD must be installed (see nvidia-dpf-prereqs pack) to support this.
+    ## Zero Trust presets set this to false: the dpu-detection-rule re-labels any host
+    ## with a BlueField dpu-enabled, which brings back the host rshim/DMS pod that
+    ## steals rshim from the DPU BMC (still true in 30.0).
+    enableNodeFeatureRules: true
+    ## IsOpenShift templates OpenShift-only resources (e.g. SCC ClusterRoleBindings).
+    isOpenshift: false
+    ## kube-state-metrics custom-resource-state metrics for DPF CRs.
+    kubeStateMetricsCRDMetrics:
+      enabled: true
+    ## Grafana dashboards for the DPF Operator.
+    grafanaDashboards:
+      enabled: true
+    ## Secure metrics endpoint for Prometheus scraping.
+    prometheusSecureMetrics:
+      enabled: true
+    ## etcd-defrag CronJob for the Kamaji-hosted DPUCluster etcd.
+    kamajiEtcdDefrag:
+      enabled: true
+      releaseName: kamaji-etcd
+      replicas: 3
+      clientPort: 2379
+      schedule: 0 0 * * *
+      image: ghcr.io/ahrtr/etcd-defrag:v0.22.0@sha256:a7424de0a437f54d7565e96f8a50913e0ace05398bb5c10a77d5af5fc9bf9301
+      defragRule: "dbQuotaUsage > 0.8 || dbSize - dbSizeInUse > 200*1024*1024"
+      successfulJobsHistoryLimit: 3
+      backoffLimit: 6

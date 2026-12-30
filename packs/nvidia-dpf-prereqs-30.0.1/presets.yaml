@@ -1,0 +1,100 @@
+presets:
+  # ===========================================================================
+  # Monitoring - the optional DPF observability stack (kube-prometheus-stack,
+  # kube-state-metrics, loki, tempo, opentelemetry-collector) shipped in this pack as
+  # the dpf-monitoring umbrella chart. Fully self-contained in-cluster; no
+  # external monitoring endpoint required.
+  #
+  # Disabled is the default: on a fresh install kube-state-metrics stays in
+  # ContainerCreating until the dpf-operator pack creates its
+  # customresourcestate ConfigMap, and the otel DaemonSet stays not-Ready until
+  # the CNI/DPU rollout - both self-heal, but the pack reports degraded until
+  # then. For airgapped installs with monitoring enabled, also uncomment the
+  # dpf-monitoring image block in pack.content.images.
+  # ===========================================================================
+  - name: "monitoring-disabled"
+    displayName: "Monitoring disabled"
+    group: "Monitoring"
+    remove:
+    - "charts.dpf-monitoring"
+    add: |
+      charts:
+        dpf-monitoring:
+          kube-prometheus-stack:
+            enabled: false
+          kube-state-metrics:
+            enabled: false
+          loki:
+            enabled: false
+          tempo:
+            enabled: false
+          opentelemetry-collector:
+            enabled: false
+          otelServerCertificate:
+            extraIPs: []
+
+  - name: "monitoring-enabled"
+    displayName: "Monitoring enabled"
+    group: "Monitoring"
+    remove:
+    - "charts.dpf-monitoring"
+    add: |
+      charts:
+        dpf-monitoring:
+          kube-prometheus-stack:
+            enabled: true
+          kube-state-metrics:
+            enabled: true
+          loki:
+            enabled: true
+          tempo:
+            enabled: true
+          opentelemetry-collector:
+            enabled: true
+          # Serving certificate of the collector's TLS receivers (NodePorts 30051
+          # https / 30052 grpc). IP SANs = every node InternalIP (looked up at
+          # install) + extraIPs. If DPUs dial a VIP over TLS (dpf-operator preset
+          # "Stream ... over TLS"), list it here, e.g. on Palette Edge:
+          #   extraIPs: ["{{ .spectro.system.cluster.kubevip }}"]
+          otelServerCertificate:
+            extraIPs: []
+
+  # ===========================================================================
+  # Target cluster type - the NFD worker runs on the host network and talks to
+  # the API server directly. Edge (agent/appliance, RKE2) has no
+  # kube-public/cluster-info, so it uses the kubevip; CAPI MAAS uses the "auto"
+  # lookup (Spectro NFD patch) and dnsPolicy Default. Same as pack-central PR 371.
+  # ===========================================================================
+  - name: "edge-native"
+    displayName: "Deploy on Edge"
+    group: "Target cluster type"
+    remove:
+    - "charts.node-feature-discovery.worker.dnsPolicy"
+    - "charts.node-feature-discovery.worker.extraEnvs"
+    add: |
+      charts:
+        node-feature-discovery:
+          worker:
+            dnsPolicy: ClusterFirstWithHostNet
+            extraEnvs:
+              - name: "KUBERNETES_SERVICE_HOST"
+                value: "{{ .spectro.system.cluster.kubevip }}"
+              - name: "KUBERNETES_SERVICE_PORT"
+                value: "6443"
+
+  - name: "capi-maas"
+    displayName: "Deploy on CAPI MAAS"
+    group: "Target cluster type"
+    remove:
+    - "charts.node-feature-discovery.worker.dnsPolicy"
+    - "charts.node-feature-discovery.worker.extraEnvs"
+    add: |
+      charts:
+        node-feature-discovery:
+          worker:
+            dnsPolicy: Default
+            extraEnvs:
+              - name: "KUBERNETES_SERVICE_HOST"
+                value: "auto"
+              - name: "KUBERNETES_SERVICE_PORT"
+                value: "6443"

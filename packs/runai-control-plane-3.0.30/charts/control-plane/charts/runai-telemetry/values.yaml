@@ -1,0 +1,240 @@
+# Default values for runai-telemetry.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+replicaCount: 1
+global:
+  imagePullSecrets: []
+  fipsMode: "off"
+  config:
+    hpaEnabled: false
+    kubernetesDistribution: kubernetes
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 4
+  cpuUtilizationPercentage: 80
+  memoryUtilizationPercentage: 80
+image:
+  registry: "nvcr.io/nvidia/runai"
+  repository: telemetry-service
+  pullPolicy: Always
+  tag: ""
+extraInitContainers: ""
+# Extra container env entries appended to the pod spec. Each item follows
+# the standard Kubernetes env schema (name + value, or name + valueFrom).
+# Values support `tpl`, so they can reference other Helm values.
+#
+# Precedence: explicit entries here override keys with the same name coming
+# from the ConfigMap via envFrom (Kubernetes keeps the last entry on name
+# collisions, and these are emitted after the chart's built-in env vars).
+#
+# Do NOT use this for fields tagged `config:"secret"` in the Go service
+# (CUSTOMER_ID, DB_USER, DB_PASSWORD) — those are loaded from the projected
+# secrets volume, not from env vars.
+#
+# Example: override the service's log level for a single tenant.
+#   env:
+#     - name: LOG_LEVEL
+#       value: debug
+#
+# Example: point the OpenTelemetry SDK at a custom collector.
+#   env:
+#     - name: OTEL_EXPORTER_OTLP_ENDPOINT
+#       value: "http://otel-collector.observability.svc:4317"
+#     - name: OTEL_EXPORTER_OTLP_PROTOCOL
+#       value: grpc
+#
+# Example: inject a token from a Secret the operator manages out-of-band.
+#   env:
+#     - name: TENANT_TOKEN
+#       valueFrom:
+#         secretKeyRef:
+#           name: my-extra-secret
+#           key: token
+#
+# Example: reference other chart values via `tpl`.
+#   env:
+#     - name: DEPLOYMENT_TAG
+#       value: "{{ .Release.Name }}-{{ .Chart.AppVersion }}"
+env: []
+extraVolumes: ""
+extraVolumeMounts: ""
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+# app.kubernetes.io/part-of selector label. Must match the value the in-chart
+# deployment used (control-plane) so in-place helm upgrades don't hit the
+# immutable-selector error. Part of the pod selector — changing it requires
+# recreating the Deployment.
+partOf: control-plane
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+podAnnotations: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  privileged: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  capabilities:
+    drop:
+      - ALL
+service:
+  type: ClusterIP
+  port: 8080
+serviceMonitor:
+  enabled: false
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+    ephemeral-storage: 256Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+nodeSelector: {}
+tolerations: []
+affinity: {}
+rbac:
+  clusterRole:
+    enabled: true
+# Directory where the service reads ALL of its `config:"secret"`-tagged
+# fields as files (currently CUSTOMER_ID, DB_USER, DB_PASSWORD; new ones
+# added later land here too). Wired to the SECRETS_MOUNT_PATH env var; the
+# deployment projects each key as an individual file under this path.
+secretsMountPath: /etc/secrets
+# NGC Service API Key (SAK) for authenticated telemetry export. Sourced the
+# same way as database.user/database.password: set the plaintext `token` to
+# have the chart manage it in its own Secret, OR set `existingSecret` (+
+# `secretKey`) to project it from an externally-managed Secret the customer
+# pre-created. When `existingSecret` is set, `token` is ignored.
+# `existingSecret` and `secretKey` are evaluated with `tpl`, so an umbrella
+# chart can pass a templated reference without this chart hardcoding any name.
+# When set (either way), the key is projected into the service's secrets
+# volume as `NV_TELEMETRY.CLIENT.TELEMETRY_TOKEN`, enabling authenticated
+# mode. Leave both empty to use anonymous telemetry (default).
+telemetryAuth:
+  token: ""
+  existingSecret: ""
+  secretKey: TELEMETRY_TOKEN
+customerId:
+  existingSecret: ""
+  secretKey: CUSTOMER_ID
+database:
+  host: ""
+  port: 5432
+  name: runai
+  schema: telemetry
+  sslMode: disable
+  migrationFiles: file:///migrations
+  # DB username and password are sourced independently. For each: set the
+  # plaintext value to have the chart manage it in its own Secret, OR set
+  # `*ExistingSecret` (+ `*SecretKey`) to project it from an externally-managed
+  # Secret. When `*ExistingSecret` is set, the plaintext value is ignored.
+  # `*ExistingSecret` and `*SecretKey` are evaluated with `tpl`, so an umbrella
+  # chart can pass a templated reference (e.g. its own credentials-secret helper)
+  # without this chart hardcoding any name.
+  user: ""
+  userExistingSecret: ""
+  userSecretKey: "DB_USER"
+  password: ""
+  passwordExistingSecret: ""
+  passwordSecretKey: "DB_PASSWORD"
+config:
+  logLevel: info
+  configmapNamespace: runai-backend
+  # ---- Identity ----
+  # Note: CUSTOMER_ID is intentionally not exposed here. The chart auto-
+  # generates a random 24-char value on first install and preserves it
+  # across upgrades by reading it back from the chart-managed Secret
+  # (templates/secret.yaml + helpers/customerId).
+  #
+  # Optional human-readable customer name attached to telemetry events.
+  customerName: ""
+  # Optional NVIDIA telemetry client endpoint. When set, exported as
+  # NV_TELEMETRY_CLIENT_ENDPOINT; omitted from the ConfigMap when empty.
+  telemetryEndpoint: ""
+  # Remaining telemetry destination settings. Each is omitted from the ConfigMap
+  # when empty, leaving the service's compiled-in production default in place, so
+  # a staging deployment can be retargeted without rebuilding the image.
+  # The Auth* pair applies only when telemetryAuth.existingSecret is set, since a
+  # token switches the client to a different ID and endpoint.
+  telemetryClientId: ""
+  telemetryAuthClientId: ""
+  telemetryAuthEndpoint: ""
+  # Event schema version declared on every batch (eventSchemaVer). Bump only when
+  # NVIDIA publishes the event definitions under a new version.
+  telemetrySchemaVer: ""
+  # Deployment flavor. One of: selfhosted | launchpad | airgap | saas.
+  # Used by the service to label outbound events and pick installation-specific
+  # behavior.
+  installationType: selfhosted
+  # When true, bypass the tenant's privacy policy and always export telemetry
+  # / metrics. Intended for staging or for customers who explicitly opt out of
+  # the policy gate.
+  ignorePolicy: true
+  # Enable the in-process basic diagnostics collector at startup. When true the
+  # service writes the OpenTelemetry collector ConfigMap and starts scraping.
+  enableBasicDiagnostics: true
+  # Enable multi-tenant mode. When true the service expects a tenant id on
+  # incoming requests and queries the tenants-manager for tenant metadata.
+  multiTenancyEnabled: false
+  # ---- Metrics export ----
+  # How often (in seconds) the exporter ships collected metrics/telemetry to
+  # the central Run:ai endpoints. Default is 1 hour (3600s).
+  metricsExportIntervalSeconds: 3600
+  # Which exporters to enable. Subset of: telemetry, metrics. `telemetry`
+  # ships diagnostic events; `metrics` ships sampled Prometheus metrics
+  # (requires `centralMetricStoreUrl` to be set).
+  exportTypes: telemetry
+  # ---- Metrics collector ----
+  # Remote-write URL of the central Run:ai metric store. Required when
+  # `metrics` is included in `exportTypes`; ignored otherwise.
+  centralMetricStoreUrl: ""
+  # Endpoints scraped by the in-cluster OpenTelemetry collector that this
+  # service configures. Each entry is a host:port the collector will pull
+  # /metrics from.
+  scrapeUrls:
+    - runai-backend-telemetry-service:8080
+  # ---- Outbound clients ----
+  # Run:ai cloud registration endpoint used to enrol the cluster on first
+  # boot. Leave empty to disable cloud registration.
+  cloudRegisterUrl: ""
+  # Run:ai policy service endpoint that returns the tenant's privacy/export
+  # policy. Leave empty to disable policy fetching (effectively allow-all
+  # when combined with `ignorePolicy: true`).
+  policyServiceUrl: ""
+  # In-cluster cluster-service endpoint. Used to enumerate clusters and
+  # surface their state in exported telemetry.
+  clusterServiceUrl: http://runai-backend-cluster-service:8080
+  # In-cluster metrics-service endpoint. Used to query usage metrics such as
+  # allocated GPU hours per cluster.
+  metricsServiceUrl: http://runai-backend-metrics-service:8080
+  # In-cluster workloads-service endpoint. Used to measure the workload
+  # failure rate from workloads that entered the Failed phase yesterday.
+  workloadsServiceUrl: http://runai-backend-workloads:8080
+  # In-cluster BFF endpoint. Used to read the control-plane version and
+  # block exports during incompatible upgrades.
+  bffServiceUrl: http://runai-backend-bff-service:8080
+  # In-cluster tenants-manager endpoint. Used to resolve tenant metadata
+  # (only meaningful when `multiTenancyEnabled: true`).
+  tenantsManagerUrl: http://runai-backend-tenants-manager:8080
+  # In-cluster org-unit-service endpoint. Used to count projects per cluster
+  # and how many of those projects use a non-default priority rank.
+  orgUnitServiceUrl: http://runai-backend-org-unit-service:8080
+  # Maximum number of retries for outbound HTTP calls to the URLs above
+  # before giving up on a request.
+  clientsMaxRetries: 10
+  # Backoff (in seconds) between retries for the outbound HTTP clients.
+  clientsRetryBackoffSeconds: 60

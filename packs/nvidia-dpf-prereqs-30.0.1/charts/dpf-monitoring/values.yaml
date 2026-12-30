@@ -1,0 +1,1007 @@
+# dpf-monitoring umbrella defaults (30.0.1).
+#
+# Component tuning below is NVIDIA's DPF v30.0.1 monitoring helmfile values,
+# copied VERBATIM (comments included) from the dpf-operator v30.0.1 chart,
+# dev/helmfiles/values/{kube-prometheus-stack,kube-state-metrics,loki,tempo,
+# opentelemetry-collector}.yaml. Only the two keys per component above each
+# block are ours. Do not edit the tuning here: resync it from the helmfile when
+# the DPF release is bumped (pack-changelog.py records what changed).
+#
+# ALL COMPONENTS ARE DISABLED BY DEFAULT (enabled: false conditions in
+# Chart.yaml). Reasons this is not on by default:
+#   1. kube-state-metrics mounts the dpf-operator-customresourcestate-config
+#      ConfigMap that only exists AFTER the dpf-operator pack installs; until
+#      then its pod sits in ContainerCreating (self-heals once the operator
+#      lands, but the pack reports unhealthy on every fresh install).
+#   2. The otel-collector DaemonSet cannot become Ready on worker nodes until
+#      the CNI/DPU rollout completes (NVIDIA deploys it with wait: false for
+#      exactly this reason).
+#   3. The stack costs ~3 vCPU / ~8Gi plus 28Gi+ of local-path PVCs (Tempo
+#      alone requests 1Gi and is limited to 4Gi).
+# The stack is fully self-contained in-cluster (Prometheus + Grafana + Loki +
+# Tempo + otel); no external/central monitoring endpoint is needed.
+#
+# fullnameOverride is pinned on every component so in-cluster URLs keep
+# NVIDIA's reference names (loki, tempo, kube-prometheus-stack-prometheus, ...)
+# no matter what the umbrella release is called.
+
+# Serving certificate for the collector's TLS OTLP receivers (NVIDIA's helmfile
+# hook apply-otel-certificates.sh, done here as a template): cert-manager
+# self-signed Issuer + Certificate otel-gateway-server-tls whose IP SANs are the
+# nodes' InternalIPs (looked up at install time) plus extraIPs (e.g. the
+# DPUCluster VIP). Rendered only when opentelemetry-collector is enabled.
+otelServerCertificate:
+  extraIPs: []
+
+kube-prometheus-stack:
+  enabled: false
+  fullnameOverride: kube-prometheus-stack
+  # kube-prometheus-stack configuration
+  #
+  # This configuration replaces the separate prometheus and grafana helm releases
+  # with a unified kube-prometheus-stack release that includes:
+  # - Prometheus Operator
+  # - Prometheus
+  # - Grafana
+  #
+  # Key features:
+  # - Grafana automatically discovers dashboards from ConfigMaps with label grafana_dashboard: "1"
+  # - The dpf-operator chart creates ConfigMaps with these labels for its dashboards
+  # - Prometheus datasource is automatically configured with uid: prometheus (matching dashboard expectations)
+  # - Both Prometheus and Grafana are scheduled on control-plane nodes with appropriate tolerations
+  #
+  # Note: kube-state-metrics is deployed separately and should be installed independently
+
+  kubeStateMetrics:
+    enabled: false
+
+  nodeExporter:
+    enabled: false
+
+  # Do not create the chart's built-in default alert and recording rules. The
+  # metric allowlists below drop many of their inputs (e.g. kube_pod_owner,
+  # apiserver_request_sli_duration_seconds, scheduler recording-rule inputs), so
+  # they would evaluate over empty vectors and never fire. DPF ships its own
+  # curated alert and recording rules instead.
+  defaultRules:
+    create: false
+
+  alertmanager:
+    enabled: false
+
+  crds:
+    enabled: true
+    upgradeJob:
+      enabled: true
+      # If enabled, schedule CRD upgrade job on control-plane nodes
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: "node-role.kubernetes.io/master"
+                    operator: Exists
+              - matchExpressions:
+                  - key: "node-role.kubernetes.io/control-plane"
+                    operator: Exists
+      tolerations:
+        - key: node-role.kubernetes.io/master
+          operator: Exists
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+
+  # Add cluster label to all built-in ServiceMonitors for management cluster
+  # These relabelings distinguish management cluster metrics from Kamaji tenant cluster metrics
+  coreDns:
+    serviceMonitor:
+      relabelings:
+        - action: replace
+          targetLabel: cluster
+          replacement: management
+  kubeProxy:
+    serviceMonitor:
+      relabelings:
+        - action: replace
+          targetLabel: cluster
+          replacement: management
+  kubeEtcd:
+    serviceMonitor:
+      relabelings:
+        - action: replace
+          targetLabel: cluster
+          replacement: management
+  kubeApiServer:
+    serviceMonitor:
+      relabelings:
+        - action: replace
+          targetLabel: cluster
+          replacement: management
+      # Keep only the metrics consumed by the DPF dashboards and alert/recording
+      # rules, mirroring the allowlist applied to the DPU cluster control planes
+      # in the kamaji cluster manager (getServiceMonitorResource).
+      # Note: setting metricRelabelings replaces the chart default, so the chart
+      # default histogram bucket drop rule is re-applied after the keep rule,
+      # restricted to the histogram families the keep rule lets through.
+      metricRelabelings:
+        - action: keep
+          regex: apiserver_request_total|apiserver_request_duration_seconds_(bucket|sum|count)|apiserver_current_inflight_requests|apiserver_longrunning_requests|apiserver_storage_size_bytes|apiserver_storage_objects|etcd_requests_total|etcd_request_errors_total|etcd_request_duration_seconds_(bucket|sum|count)|process_cpu_seconds_total|process_resident_memory_bytes|process_start_time_seconds
+          sourceLabels:
+            - __name__
+        - action: drop
+          regex: (etcd_request|apiserver_request)_duration_seconds_bucket;(0\.15|0\.2|0\.3|0\.35|0\.4|0\.45|0\.6|0\.7|0\.8|0\.9|1\.25|1\.5|1\.75|2|3|3\.5|4|4\.5|6|7|8|9|15|25|30|50)(\.0)?
+          sourceLabels:
+            - __name__
+            - le
+  kubeControllerManager:
+    serviceMonitor:
+      relabelings:
+        - action: replace
+          targetLabel: cluster
+          replacement: management
+      # Keep only the metrics consumed by the DPF dashboards and alert/recording
+      # rules, mirroring the allowlist applied to the DPU cluster control planes.
+      metricRelabelings:
+        - action: keep
+          regex: workqueue_(depth|adds_total|retries_total|queue_duration_seconds_(bucket|sum|count)|work_duration_seconds_(bucket|sum|count))|rest_client_requests_total|leader_election_master_status|process_cpu_seconds_total|process_resident_memory_bytes|process_start_time_seconds
+          sourceLabels:
+            - __name__
+  kubeScheduler:
+    serviceMonitor:
+      relabelings:
+        - action: replace
+          targetLabel: cluster
+          replacement: management
+      # Keep only the metrics consumed by the DPF dashboards and alert/recording
+      # rules, mirroring the allowlist applied to the DPU cluster control planes.
+      metricRelabelings:
+        - action: keep
+          regex: scheduler_pending_pods|scheduler_schedule_attempts_total|scheduler_scheduling_attempt_duration_seconds_(bucket|sum|count)|process_cpu_seconds_total|process_resident_memory_bytes|process_start_time_seconds
+          sourceLabels:
+            - __name__
+  kubelet:
+    serviceMonitor:
+      relabelings:
+        - action: replace
+          targetLabel: cluster
+          replacement: management
+
+  # Prometheus configuration
+  prometheus:
+
+    prometheusSpec:
+      # Add cluster label to ALL metrics via external labels
+      # In modern Prometheus, these labels are visible in local queries
+      externalLabels:
+        cluster: management
+
+      # Enable the remote-write receiver (--web.enable-remote-write-receiver) so the
+      # OpenTelemetry Collector can push DPU cluster metrics into Prometheus via its
+      # prometheusremotewrite exporter.
+      enableRemoteWriteReceiver: true
+
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: "node-role.kubernetes.io/master"
+                    operator: Exists
+              - matchExpressions:
+                  - key: "node-role.kubernetes.io/control-plane"
+                    operator: Exists
+      tolerations:
+        - key: node-role.kubernetes.io/master
+          operator: Exists
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+
+      # Persistent volume configuration
+      storageSpec:
+        volumeClaimTemplate:
+          spec:
+            storageClassName: local-path
+            accessModes: ["ReadWriteOnce"]
+            resources:
+              requests:
+                storage: 8Gi
+
+      # Service account with permissions to scrape metrics
+      serviceAccountName: kube-prometheus-stack-prometheus
+
+      # Additional scrape configs for DPF Operator metrics
+      additionalScrapeConfigs:
+        - job_name: 'doca-platform-framework'
+          scrape_interval: 15s
+          metrics_path: /metrics
+          scheme: https
+          authorization:
+            type: Bearer
+            credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+          tls_config:
+            ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            insecure_skip_verify: true
+          kubernetes_sd_configs:
+            - role: pod
+          relabel_configs:
+            - source_labels: [__meta_kubernetes_pod_label_dpu_nvidia_com_component]
+              action: keep
+              regex: ".*-controller-manager"
+            - source_labels: [__meta_kubernetes_pod_container_port_name]
+              action: keep
+              regex: metrics
+            - source_labels: [__meta_kubernetes_namespace]
+              action: replace
+              target_label: namespace
+            - source_labels: [__meta_kubernetes_pod_name]
+              action: replace
+              target_label: pod
+          # Add cluster label to ALL scraped metrics for Grafana multicluster support
+          # This makes the cluster label visible in local queries (unlike externalLabels)
+          # Note: The control plane components (kube-apiserver, kube-controller-manager, kube-scheduler)
+          # already have cluster labels via their ServiceMonitor relabelings above
+          metric_relabel_configs:
+            # Keep only the metrics consumed by the DPF dashboards and alert/recording
+            # rules. The DPF controllers expose the standard controller-runtime metric
+            # set; DPF resource state metrics come from kube-state-metrics instead.
+            # The go_* and process_* runtime gauges are kept wholesale for the debug
+            # dashboards; they are a handful of series per controller pod.
+            - source_labels: [__name__]
+              action: keep
+              regex: (controller_runtime_.+|workqueue_.+|rest_client_requests_total|leader_election_master_status|certwatcher_read_certificate_errors_total|process_.+|go_.+)
+            # Prefix all kept metrics with dpf_ so the DPF controller metrics are
+            # namespaced as DPF metrics, consistent with the kube-state-metrics and
+            # DPU cluster control-plane (Kamaji) metrics.
+            - source_labels: [__name__]
+              action: replace
+              regex: (.+)
+              target_label: __name__
+              replacement: dpf_${1}
+            - action: replace
+              target_label: cluster
+              replacement: management
+
+      # Allow monitoring of all ServiceMonitors
+      # Setting to {} alone isn't enough - need to disable the default helm values behavior
+      serviceMonitorSelectorNilUsesHelmValues: false
+      serviceMonitorSelector: {}
+
+      # Allow monitoring of all namespaces
+      serviceMonitorNamespaceSelector: {}
+
+      # Allow monitoring of all PodMonitors
+      podMonitorSelectorNilUsesHelmValues: false
+      podMonitorSelector: {}
+      podMonitorNamespaceSelector: {}
+
+      # Load PrometheusRule resources from all namespaces regardless of labels
+      # (e.g. the DPF alert/recording rules from deploy/helmfiles/prometheus-rules/)
+      ruleSelectorNilUsesHelmValues: false
+      ruleSelector: {}
+      ruleNamespaceSelector: {}
+
+  # Grafana configuration
+  grafana:
+    enabled: true
+
+    # Schedule grafana on control-plane nodes
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: "node-role.kubernetes.io/master"
+                  operator: Exists
+            - matchExpressions:
+                - key: "node-role.kubernetes.io/control-plane"
+                  operator: Exists
+
+    tolerations:
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+
+    # Persistent volume configuration
+    persistence:
+      enabled: true
+      storageClassName: local-path
+
+    # Disable init container that changes ownership (causes issues with some storage classes)
+    initChownData:
+      enabled: false
+
+    # Datasource configuration
+    # kube-prometheus-stack automatically creates a Prometheus datasource with uid: prometheus
+    # which matches what the dpf-operator dashboards expect
+
+    # Additional datasources
+    additionalDataSources:
+      - name: Loki
+        type: loki
+        uid: loki
+        access: proxy
+        url: http://loki.dpf-operator-system.svc.cluster.local:3100
+        isDefault: false
+        editable: true
+        jsonData:
+          maxLines: 1000
+          derivedFields:
+            # Automatically extract trace IDs from logs (if present)
+            - datasourceName: Tempo
+              matcherRegex: "traceID=(\\w+)"
+              name: TraceID
+              url: "$${__value.raw}"
+
+      - name: Tempo
+        type: tempo
+        uid: tempo
+        access: proxy
+        url: http://tempo.dpf-operator-system.svc.cluster.local:3200
+        isDefault: false
+        editable: true
+        jsonData:
+          # Jump from a trace span to the matching logs in Loki, completing the round trip with
+          # the Loki -> Tempo derivedField above.
+          tracesToLogsV2:
+            datasourceUid: loki
+            spanStartTimeShift: "-1h"
+            spanEndTimeShift: "1h"
+            filterByTraceID: true
+            customQuery: false
+          # Jump from a trace span to request-rate/error/duration metrics in Prometheus. Tempo's
+          # metrics generator (values/tempo.yaml) writes them, labelled by service.
+          # kube-prometheus-stack creates the Prometheus datasource with uid: prometheus.
+          tracesToMetrics:
+            datasourceUid: prometheus
+            tags:
+              - key: service.name
+                value: service
+            queries:
+              - name: Request rate
+                query: sum(rate(traces_spanmetrics_calls_total{$$__tags}[5m]))
+              - name: Error rate
+                query: sum(rate(traces_spanmetrics_calls_total{$$__tags, status_code="STATUS_CODE_ERROR"}[5m]))
+              - name: Duration (p90)
+                query: histogram_quantile(0.9, sum(rate(traces_spanmetrics_latency_bucket{$$__tags}[5m])) by (le))
+          serviceMap:
+            datasourceUid: prometheus
+
+    # Sidecar configuration
+    sidecar:
+      # Datasources sidecar - provisions datasources from ConfigMaps/Secrets
+      datasources:
+        enabled: true
+        # This is critical - without it, Grafana won't load datasources on startup
+        defaultDatasourceEnabled: true
+        # Note: The sidecar writes datasources but by default skips the initial reload (REQ_SKIP_INIT: true)
+        # The lifecycle hook above handles triggering the initial reload
+
+      # Dashboards sidecar - provisions dashboards from ConfigMaps
+      dashboards:
+        enabled: true
+        # Label that the sidecar will look for in ConfigMaps
+        label: grafana_dashboard
+        labelValue: "1"
+        # Search in dpf-operator-system namespace for dashboard ConfigMaps
+        searchNamespace: dpf-operator-system
+        # Use folder annotation to organize dashboards into folders
+        folderAnnotation: grafana_folder
+        # Allow the sidecar to create dashboard providers automatically
+        provider:
+          foldersFromFilesStructure: true
+        # Enable multicluster dashboard support
+        # This allows dashboards to display metrics from multiple clusters with proper cluster labels
+        multicluster:
+          global:
+            enabled: true
+
+  # Prometheus Operator configuration
+  prometheusOperator:
+    # Schedule operator on control-plane nodes
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: "node-role.kubernetes.io/master"
+                  operator: Exists
+            - matchExpressions:
+                - key: "node-role.kubernetes.io/control-plane"
+                  operator: Exists
+
+    tolerations:
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+
+    # Admission webhooks configuration
+    admissionWebhooks:
+      # Patch job creates/patches webhook certificates
+      patch:
+        # Schedule patch job on control-plane nodes
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: "node-role.kubernetes.io/master"
+                      operator: Exists
+                - matchExpressions:
+                    - key: "node-role.kubernetes.io/control-plane"
+                      operator: Exists
+        tolerations:
+          - key: node-role.kubernetes.io/master
+            operator: Exists
+            effect: NoSchedule
+          - key: node-role.kubernetes.io/control-plane
+            operator: Exists
+            effect: NoSchedule
+
+    # Create CRDs
+    createCustomResource: true
+
+    # Prometheus operator resources
+    resources:
+      limits:
+        cpu: 200m
+        memory: 200Mi
+      requests:
+        cpu: 100m
+        memory: 100Mi
+
+kube-state-metrics:
+  enabled: false
+  fullnameOverride: kube-state-metrics
+  # Kube State Metrics configuration
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: "node-role.kubernetes.io/master"
+                operator: Exists
+          - matchExpressions:
+              - key: "node-role.kubernetes.io/control-plane"
+                operator: Exists
+  tolerations:
+    - key: node-role.kubernetes.io/master
+      operator: Exists
+      effect: NoSchedule
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+  extraArgs:
+    - --custom-resource-state-config-file=/etc/customresourcestate/config.yaml
+    - --metric-labels-allowlist=pods=[svc.dpu.nvidia.com/service],daemonsets=[svc.dpu.nvidia.com/service],deployments=[svc.dpu.nvidia.com/service]
+  # Only run the collectors for resources that are relevant for observing DPF.
+  # These are all low-cardinality; the pod metrics are the main cardinality
+  # driver and are further filtered in the ServiceMonitor. The DPF resource
+  # state metrics come from the custom resource state config and are not
+  # affected by this list.
+  collectors:
+    - cronjobs
+    - daemonsets
+    - deployments
+    - endpoints
+    - jobs
+    - namespaces
+    - nodes
+    - persistentvolumeclaims
+    - persistentvolumes
+    - pods
+    - replicasets
+    - resourcequotas
+    - services
+    - statefulsets
+  volumes:
+    - configMap:
+        defaultMode: 420
+        name: dpf-operator-customresourcestate-config
+      name: customresourcestate-config
+  volumeMounts:
+    - mountPath: /etc/customresourcestate
+      name: customresourcestate-config
+      readOnly: true
+  prometheus:
+    monitor:
+      enabled: true
+      http:
+        honorLabels: true
+        # Keep the DPF custom resource state metrics and the kube_* metrics of
+        # the low-cardinality resources. Pod metrics are the main cardinality
+        # driver and are limited to the ones consumed by the DPF dashboards and
+        # alert/recording rules.
+        metricRelabelings:
+          - sourceLabels: [__name__]
+            action: keep
+            regex: dpf_(bfb|dpfoperatorconfig|dpu[a-z]*)_.+|kube_pod_info|kube_pod_labels|kube_pod_status_phase|kube_pod_status_ready|kube_pod_container_info|kube_pod_container_status_restarts_total|kube_pod_container_status_waiting_reason|kube_(cronjob|daemonset|deployment|endpoint|job|namespace|node|persistentvolumeclaim|persistentvolume|replicaset|resourcequota|service|statefulset)(_.+)?
+  rbac:
+    extraRules:
+      - apiGroups:
+          - svc.dpu.nvidia.com
+          - operator.dpu.nvidia.com
+          - provisioning.dpu.nvidia.com
+          - storage.dpu.nvidia.com
+          - vpc.dpu.nvidia.com
+        resources:
+          - '*'
+        verbs: ["list", "watch"]
+      - apiGroups: ["apiextensions.k8s.io"]
+        resources: ["customresourcedefinitions"]
+        verbs: ["list", "watch"]
+
+loki:
+  enabled: false
+  fullnameOverride: loki
+  # Loki configuration for management cluster
+  # This deployment receives logs from OpenTelemetry Collectors running on both
+  # the management cluster and DPU clusters
+
+  deploymentMode: SingleBinary
+
+  loki:
+    auth_enabled: false
+
+    commonConfig:
+      replication_factor: 1
+
+    # Enable OTLP ingestion
+    server:
+      http_listen_port: 3100
+      grpc_listen_port: 9095
+      log_level: info
+
+    storage:
+      type: 'filesystem'
+
+    schemaConfig:
+      configs:
+        - from: "2024-01-01"
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index:
+            prefix: loki_index_
+            period: 24h
+
+    # Limits configuration (includes OTLP config)
+    limits_config:
+      retention_period: 168h  # 7 days
+      max_query_series: 10000
+      max_query_lookback: 720h  # 30 days
+      ingestion_rate_mb: 50
+      ingestion_burst_size_mb: 100
+      per_stream_rate_limit: 10MB
+      per_stream_rate_limit_burst: 20MB
+      allow_structured_metadata: true
+      otlp_config:
+        resource_attributes:
+          attributes_config:
+            - action: index_label
+              attributes:
+                - k8s.namespace.name
+                - k8s.pod.name
+                - k8s.container.name
+                - cluster
+
+  # Single binary mode configuration
+  singleBinary:
+    replicas: 1
+
+    # Schedule on control-plane nodes
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: "node-role.kubernetes.io/master"
+                  operator: Exists
+            - matchExpressions:
+                - key: "node-role.kubernetes.io/control-plane"
+                  operator: Exists
+
+    tolerations:
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+
+    # Resources
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+      requests:
+        cpu: 500m
+        memory: 1Gi
+
+    # Persistence
+    persistence:
+      enabled: true
+      storageClass: local-path
+      size: 10Gi
+
+  # Gateway disabled - not needed in SingleBinary mode
+  # All access goes directly to the Loki service on port 3100
+  gateway:
+    enabled: false
+
+  # Read/Write components (disabled in single binary mode)
+  read:
+    replicas: 0
+
+  write:
+    replicas: 0
+
+  backend:
+    replicas: 0
+
+  # Disable components not needed in single binary mode
+  chunksCache:
+    enabled: false
+
+  resultsCache:
+    enabled: false
+
+  # Monitoring configuration
+  monitoring:
+    serviceMonitor:
+      enabled: true
+      labels:
+        release: kube-prometheus-stack
+
+  # Test configuration
+  test:
+    enabled: false
+
+  # Loki canary (synthetic log generator for testing)
+  lokiCanary:
+    enabled: false
+
+tempo:
+  enabled: false
+  fullnameOverride: tempo
+  # Tempo configuration for management cluster
+  # This deployment receives trace spans from the management cluster opentelemetry-collector
+  # (deploy/helmfiles/values/opentelemetry-collector.yaml) over OTLP, and is wired into Grafana
+  # (values/kube-prometheus-stack.yaml) as a datasource for trace-to-logs (Loki) and
+  # trace-to-metrics (Prometheus) correlation, completing the round trip with the existing
+  # logs-to-traces derivedFields on the Loki datasource.
+
+  tempo:
+    # Single binary mode, matching Loki's deployment shape in this same stack: one process, one
+    # replica, local filesystem storage. Not HA; move to a distributed/object-storage backend
+    # before relying on this for anything beyond local debugging of trace plumbing.
+    storage:
+      trace:
+        backend: local
+        local:
+          path: /var/tempo/traces
+        wal:
+          path: /var/tempo/wal
+
+    # Only OTLP (4317 grpc / 4318 http) is used. The Jaeger receivers stay at the chart defaults,
+    # its service template fails when the jaeger block is removed.
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+
+    # Generate span metrics and service-graph metrics from the received traces and remote-write
+    # them to Prometheus, whose remote-write receiver is enabled in values/kube-prometheus-stack.yaml.
+    # They back the Grafana trace-to-metrics links and the service map.
+    metricsGenerator:
+      enabled: true
+      remoteWriteUrl: http://kube-prometheus-stack-prometheus.dpf-operator-system.svc.cluster.local:9090/api/v1/write
+      storage:
+        path: /var/tempo/metrics
+    overrides:
+      defaults:
+        metrics_generator:
+          processors:
+            - service-graphs
+            - span-metrics
+
+    # Go does not know the container limit, so without this the heap grows until Tempo is OOM-killed.
+    extraEnv:
+      - name: GOMEMLIMIT
+        value: 3GiB
+
+    resources:
+      limits:
+        memory: 4Gi
+      requests:
+        cpu: 200m
+        memory: 1Gi
+
+  # Schedule on control-plane nodes, matching Loki/opentelemetry-collector.
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: "node-role.kubernetes.io/master"
+                operator: Exists
+          - matchExpressions:
+              - key: "node-role.kubernetes.io/control-plane"
+                operator: Exists
+
+  tolerations:
+    - key: node-role.kubernetes.io/master
+      operator: Exists
+      effect: NoSchedule
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+
+  persistence:
+    enabled: true
+    storageClassName: local-path
+    size: 10Gi
+
+  serviceMonitor:
+    enabled: true
+    additionalLabels:
+      release: kube-prometheus-stack
+
+opentelemetry-collector:
+  enabled: false
+  fullnameOverride: opentelemetry-collector
+  # OpenTelemetry Collector configuration for management cluster
+  # This collector receives logs and metrics from:
+  # 1. Local management cluster pods (via filelog receiver)
+  # 2. OpenTelemetry Collectors running on DPU clusters (via OTLP receiver)
+
+  mode: daemonset
+
+  # Image configuration (required as of chart version 0.145.0)
+  # Use contrib distribution for Loki exporter support
+  image:
+    repository: otel/opentelemetry-collector-contrib
+    tag: ""  # defaults to chart appVersion
+
+  # Run on all management cluster nodes to collect logs
+  # Tolerations allow running on control-plane nodes
+  tolerations:
+    - key: node-role.kubernetes.io/master
+      operator: Exists
+      effect: NoSchedule
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+
+  # Presets for Kubernetes integration
+  presets:
+    logsCollection:
+      enabled: true
+      includeCollectorLogs: true
+    kubernetesAttributes:
+      enabled: true
+      extractAllPodLabels: true
+      extractAllPodAnnotations: false
+
+  # OpenTelemetry Collector configuration
+  config:
+    receivers:
+      # OTLP receiver for logs and metrics from DPU clusters
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+
+      # TLS OTLP receiver for DPU clusters that verify this collector's serving
+      # certificate (DPFOperatorConfig spec.monitoring.openTelemetryCollector.logging.caSecretRef).
+      # The certificate is created by hooks/apply-otel-certificates.sh.
+      otlp/tls:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4319
+            tls:
+              cert_file: /etc/otel/certs/tls.crt
+              key_file: /etc/otel/certs/tls.key
+          http:
+            endpoint: 0.0.0.0:4320
+            tls:
+              cert_file: /etc/otel/certs/tls.crt
+              key_file: /etc/otel/certs/tls.key
+
+    processors:
+      batch:
+        timeout: 10s
+        send_batch_size: 1024
+
+      memory_limiter:
+        check_interval: 5s
+        limit_mib: 1024
+        spike_limit_mib: 256
+
+      k8s_attributes:
+        auth_type: "serviceAccount"
+        passthrough: false
+        extract:
+          metadata:
+            - k8s.namespace.name
+            - k8s.deployment.name
+            - k8s.statefulset.name
+            - k8s.daemonset.name
+            - k8s.cronjob.name
+            - k8s.job.name
+            - k8s.node.name
+            - k8s.pod.name
+            - k8s.pod.uid
+            - k8s.pod.start_time
+
+      # Add management cluster label (only if not already set by DPU cluster)
+      resource:
+        attributes:
+          - key: cluster
+            value: "management"
+            action: insert
+
+      # Kamaji control plane pods run here but belong to the DPU cluster named by
+      # their kamaji.clastix.io/name label. Runs before the resource processor
+      # below, whose insert action then leaves the cluster attribute untouched.
+      transform/kamaji:
+        error_mode: ignore
+        log_statements:
+          - context: log
+            statements:
+              - set(resource.attributes["cluster"], resource.attributes["kamaji.clastix.io/name"])
+                  where resource.attributes["kamaji.clastix.io/name"] != nil
+              # Audit events share the kube-apiserver stdout with its klog output.
+              # Tag them for `| log_type="k8s-audit"`.
+              - set(log.attributes["log.type"], "k8s-audit")
+                  where IsMatch(log.body, "\"apiVersion\":\"audit\\.k8s\\.io/")
+
+    exporters:
+      # Export logs to Loki via OTLP (directly to Loki, bypassing gateway)
+      otlphttp/loki:
+        endpoint: http://loki:3100/otlp
+        tls:
+          insecure: true
+
+      # Export metrics to Prometheus (via remote write)
+      prometheusremotewrite:
+        endpoint: http://kube-prometheus-stack-prometheus.dpf-operator-system.svc.cluster.local:9090/api/v1/write
+        resource_to_telemetry_conversion:
+          enabled: true
+
+      # Export traces to Tempo (deploy/helmfiles/values/tempo.yaml), which is also wired into
+      # Grafana (values/kube-prometheus-stack.yaml) for trace-to-logs/metrics correlation.
+      otlp/tempo:
+        endpoint: tempo.dpf-operator-system.svc.cluster.local:4317
+        tls:
+          insecure: true
+
+      # Debug exporter for troubleshooting
+      debug:
+        verbosity: basic
+        sampling_initial: 5
+        sampling_thereafter: 200
+
+    service:
+      pipelines:
+        logs:
+          receivers: [otlp, otlp/tls, filelog]
+          processors: [memory_limiter, k8s_attributes, transform/kamaji, resource, batch]
+          exporters: [otlphttp/loki, debug]
+
+        metrics:
+          receivers: [otlp, otlp/tls]
+          processors: [memory_limiter, k8s_attributes, resource, batch]
+          exporters: [prometheusremotewrite, debug]
+
+        traces:
+          receivers: [otlp, otlp/tls]
+          processors: [memory_limiter, k8s_attributes, resource, batch]
+          exporters: [otlp/tempo, debug]
+
+  # Resources for the collector deployment
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1Gi
+    requests:
+      cpu: 200m
+      memory: 512Mi
+
+  # Service configuration
+  # Use NodePort to allow DPU clusters to reach this collector
+  service:
+    enabled: true
+    type: NodePort
+
+  # Ports configuration
+  ports:
+    otlp:
+      enabled: true
+      containerPort: 4317
+      servicePort: 4317
+      protocol: TCP
+    otlp-http:
+      enabled: true
+      containerPort: 4318
+      servicePort: 4318
+      # Fixed NodePort for DPU clusters to use. Chosen from the lower static band of
+      # the NodePort range to avoid collisions with dynamically auto-assigned NodePorts,
+      # which are allocated from the upper band first.
+      # See https://github.com/kubernetes/enhancements/tree/master/keps/sig-network/3668-reserved-service-nodeport-range
+      nodePort: 30050
+      protocol: TCP
+    otlp-tls:
+      enabled: true
+      containerPort: 4319
+      servicePort: 4319
+      # Fixed NodePort for the TLS OTLP/gRPC receiver.
+      nodePort: 30052
+      protocol: TCP
+    otlp-https:
+      enabled: true
+      containerPort: 4320
+      servicePort: 4320
+      # Fixed NodePort for the TLS OTLP/HTTP receiver.
+      nodePort: 30051
+      protocol: TCP
+    metrics:
+      enabled: true
+      containerPort: 8888
+      servicePort: 8888
+      protocol: TCP
+
+  # Serving certificate for the TLS OTLP receivers, created by
+  # hooks/apply-otel-certificates.sh.
+  extraVolumes:
+    - name: otel-gateway-server-tls
+      secret:
+        secretName: otel-gateway-server-tls
+  extraVolumeMounts:
+    - name: otel-gateway-server-tls
+      mountPath: /etc/otel/certs
+      readOnly: true
+
+  # ServiceAccount configuration
+  serviceAccount:
+    create: true
+    name: opentelemetry-collector
+
+  # ClusterRole permissions
+  clusterRole:
+    create: true
+    rules:
+      - apiGroups: [""]
+        resources: ["pods", "namespaces", "nodes"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["apps"]
+        resources: ["replicasets", "deployments", "daemonsets", "statefulsets"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["batch"]
+        resources: ["jobs", "cronjobs"]
+        verbs: ["get", "list", "watch"]
+
+  # ServiceMonitor for Prometheus monitoring
+  serviceMonitor:
+    enabled: true
+    metricsEndpoints:
+      - port: metrics
+        # Keep only the collector self-observability metrics (pipeline throughput,
+        # queue state, resource usage) and the Prometheus handler error counter.
+        metricRelabelings:
+          - sourceLabels: [__name__]
+            action: keep
+            regex: otelcol_.+|promhttp_metric_handler_errors_total

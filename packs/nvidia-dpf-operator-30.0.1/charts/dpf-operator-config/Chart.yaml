@@ -1,0 +1,6 @@
+apiVersion: v2
+appVersion: 1.4.0
+description: DPF Operator Config renders the DPFOperatorConfig CR (operator.dpu.nvidia.com/v1alpha1) for DPF v30.0.1
+name: dpf-operator-config
+type: application
+version: 1.4.0
